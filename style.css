@@ -1867,3 +1867,10 @@ body[data-v='today'] {
 	color: var(--clock);
 	font-weight: 700;
 }
+.delc {
+	width: 1%;
+	text-align: right;
+}
+.delc .x {
+	white-space: nowrap;
+}
