@@ -16,7 +16,7 @@
 		<meta name="theme-color" content="#0b0e13" />
 		<link rel="manifest" href="manifest.json" />
 		<link rel="apple-touch-icon" href="hub.png" />
-		<link rel="icon" type="image/png" href="hub.png?v=41" />
+		<link rel="icon" type="image/png" href="hub.png?v=43" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
@@ -33,7 +33,7 @@
 				document.documentElement.setAttribute('data-theme', 'dark');
 			}
 		</script>
-		<link rel="stylesheet" href="style.css?v=41" />
+		<link rel="stylesheet" href="style.css?v=43" />
 	</head>
 	<body data-v="today">
 		<header class="top">
@@ -331,28 +331,26 @@
 					<h1 class="h-display">Job clock</h1>
 				</div>
 				<div class="card">
+					<div class="clknow" id="clkNow"></div>
 					<div class="stamps" id="stamps">
-						<button class="stamp" id="st-s" data-stamp="s" type="button">
+						<button class="stamp" data-stamp="w" type="button">
 							<svg class="sico" data-ico="work" aria-hidden="true"></svg
 							><span class="sl">Start</span><span class="sv">--:--</span
 							><span class="sh"></span>
 						</button>
-						<button class="stamp" id="st-ls" data-stamp="ls" type="button">
+						<button class="stamp" data-stamp="l" type="button">
 							<svg class="sico" data-ico="lunch" aria-hidden="true"></svg
-							><span class="sl">Lunch start</span><span class="sv">--:--</span
+							><span class="sl">Lunch</span><span class="sv">--:--</span
 							><span class="sh"></span>
 						</button>
-						<button class="stamp" id="st-le" data-stamp="le" type="button">
-							<svg class="sico" data-ico="work" aria-hidden="true"></svg
-							><span class="sl">Lunch end</span><span class="sv">--:--</span
-							><span class="sh"></span>
-						</button>
-						<button class="stamp" id="st-e" data-stamp="e" type="button">
+						<button class="stamp" data-stamp="e" type="button">
 							<svg class="sico" data-ico="done" aria-hidden="true"></svg
-							><span class="sl">End</span><span class="sv">--:--</span
+							><span class="sl">Leave</span><span class="sv">--:--</span
 							><span class="sh"></span>
 						</button>
 					</div>
+					<div class="lab" style="margin: 18px 0 8px">Away</div>
+					<div class="offtiles sm" id="clkTiles"></div>
 					<div class="sum">
 						<div class="txt" id="clkSum"></div>
 						<button class="btn ghost sm" id="clkUndo" type="button">
@@ -360,9 +358,44 @@
 						</button>
 					</div>
 				</div>
+
+				<div class="card" id="clkTlCard">
+					<div class="chart-head">
+						<div class="tabs" role="group" aria-label="Timeline range">
+							<button class="tab" type="button" data-tlmode="day">Day</button>
+							<button class="tab on" type="button" data-tlmode="week">
+								Week
+							</button>
+						</div>
+						<div class="cnav">
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="-1"
+								aria-label="Earlier"
+							>
+								‹
+							</button>
+							<span class="ctitle" id="tlTitle"></span>
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="1"
+								aria-label="Later"
+							>
+								›
+							</button>
+						</div>
+					</div>
+					<div class="tl" id="clkTl"></div>
+					<div class="legend" id="tlLegend"></div>
+					<div class="muted small" id="tlSum" style="margin-top: 8px"></div>
+				</div>
+
 				<div class="card" id="chart-clock"></div>
+
 				<div class="card" id="offCard">
-					<div class="lab">Time off</div>
+					<div class="lab">Add time off by hand</div>
 					<div class="form">
 						<div class="field" style="grid-column: 1 / -1">
 							<label id="offTypeL">Type</label>
@@ -372,107 +405,7 @@
 								id="offTiles"
 								role="radiogroup"
 								aria-labelledby="offTypeL"
-							>
-								<button
-									class="otile on"
-									type="button"
-									role="radio"
-									aria-checked="true"
-									data-off="vacation"
-									style="--oc: var(--vacation)"
-								>
-									<svg data-ico="vacation" aria-hidden="true"></svg
-									><span>Vacation</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="doctor"
-									style="--oc: var(--doctor)"
-								>
-									<svg data-ico="doctor" aria-hidden="true"></svg
-									><span>Doctor</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="sick"
-									style="--oc: var(--sick)"
-								>
-									<svg data-ico="sick" aria-hidden="true"></svg
-									><span>Sick day</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="trip"
-									style="--oc: var(--trip)"
-								>
-									<svg data-ico="trip" aria-hidden="true"></svg
-									><span>Business trip</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="care"
-									style="--oc: var(--care)"
-								>
-									<svg data-ico="care" aria-hidden="true"></svg
-									><span>Family care leave</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="holiday"
-									style="--oc: var(--holiday)"
-								>
-									<svg data-ico="holiday" aria-hidden="true"></svg
-									><span>Public holiday</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="training"
-									style="--oc: var(--training)"
-								>
-									<svg data-ico="training" aria-hidden="true"></svg
-									><span>Training</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="parental"
-									style="--oc: var(--parental)"
-								>
-									<svg data-ico="parental" aria-hidden="true"></svg
-									><span>Parental leave</span>
-								</button>
-								<button
-									class="otile"
-									type="button"
-									role="radio"
-									aria-checked="false"
-									data-off="bereavement"
-									style="--oc: var(--bereavement)"
-								>
-									<svg data-ico="bereavement" aria-hidden="true"></svg
-									><span>Bereavement</span>
-								</button>
-							</div>
+							></div>
 						</div>
 						<div class="field">
 							<label for="offFrom">Date</label
@@ -483,64 +416,59 @@
 							><input id="offTo" type="date" />
 						</div>
 						<div class="field" id="offDurF">
-							<label for="offDur">Hours off (empty = whole day)</label
+							<label for="offDur">Hours off (empty = whole days)</label
 							><input
 								id="offDur"
 								type="number"
 								inputmode="decimal"
 								step="0.25"
 								min="0.25"
-								placeholder="whole day"
+								placeholder="whole days"
 							/>
 						</div>
 					</div>
-					<label class="check" id="offWkF"
-						><input id="offWk" type="checkbox" checked /> Skip Saturdays and
-						Sundays</label
-					>
 					<div class="addrow">
 						<button class="btn" id="offAdd" type="button">Add</button>
 					</div>
 					<div class="note" id="offMsg" role="status"></div>
 					<p class="muted small" style="margin: 12px 0 0">
-						Every type of time off works the same way. Leave "hours off" empty
-						for a whole day (no hours expected), or enter the hours you're away:
-						that day's target is lowered by that much. Days with no data at all
-						(weekends, public holidays, gaps) are ignored and never count as
-						missing hours.
+						For days you were not at the sensor. Whole days are recorded as a
+						time-off event on the first day and a Leave at the end of the last
+						day, so they appear in the list below and can be edited there. With
+						"hours off" the target of each weekday is lowered by that many hours
+						instead.
 					</p>
-					<div class="lab" style="margin: 18px 0 8px">Upcoming and recent</div>
-					<div id="offList"></div>
 				</div>
 
-				<div class="card">
+				<div class="card" id="clkEdCard">
 					<div class="chart-head">
-						<div class="lab" style="margin: 0">
-							Week log · times are editable
+						<div class="lab" style="margin: 0">Events · times are editable</div>
+						<span class="muted small" id="edTitle"></span>
+					</div>
+					<div id="clkEvents"></div>
+					<div class="form evadd">
+						<div class="field">
+							<label for="evAddDate">Day</label
+							><select id="evAddDate"></select>
 						</div>
-						<div class="cnav">
-							<button
-								class="icon"
-								data-tw="-1"
-								type="button"
-								aria-label="Previous week"
-							>
-								‹
-							</button>
-							<span class="ctitle" id="twTitle"></span>
-							<button
-								class="icon"
-								data-tw="1"
-								type="button"
-								aria-label="Next week"
-							>
-								›
-							</button>
+						<div class="field">
+							<label for="evAddTime">Time</label
+							><input id="evAddTime" type="time" />
+						</div>
+						<div class="field">
+							<label for="evAddType">Event</label
+							><select id="evAddType"></select>
 						</div>
 					</div>
-					<div class="tablewrap" style="margin-top: 10px">
-						<table id="clkTable"></table>
+					<div class="addrow">
+						<button class="btn" id="evAdd" type="button">Add event</button>
 					</div>
+					<div class="note" id="evMsg" role="status"></div>
+					<p class="muted small" style="margin: 12px 0 0">
+						Each event is the state you were in from that time until the next
+						event. Time off carries on over midnight and weekends until a Start
+						or Leave.
+					</p>
 				</div>
 			</section>
 
@@ -839,16 +767,16 @@
 			</section>
 		</main>
 
-		<script src="js/util.js?v=41"></script>
-		<script src="js/data.js?v=41"></script>
-		<script src="js/github.js?v=41"></script>
-		<script src="js/timer.js?v=41"></script>
-		<script src="js/chart.js?v=41"></script>
-		<script src="js/hydration.js?v=41"></script>
-		<script src="js/work.js?v=41"></script>
-		<script src="js/clock.js?v=41"></script>
-		<script src="js/staff.js?v=41"></script>
-		<script src="js/settings.js?v=41"></script>
-		<script src="js/app.js?v=41"></script>
+		<script src="js/util.js?v=43"></script>
+		<script src="js/data.js?v=43"></script>
+		<script src="js/github.js?v=43"></script>
+		<script src="js/timer.js?v=43"></script>
+		<script src="js/chart.js?v=43"></script>
+		<script src="js/hydration.js?v=43"></script>
+		<script src="js/work.js?v=43"></script>
+		<script src="js/clock.js?v=43"></script>
+		<script src="js/staff.js?v=43"></script>
+		<script src="js/settings.js?v=43"></script>
+		<script src="js/app.js?v=43"></script>
 	</body>
 </html>

@@ -1,548 +1,849 @@
-// ===================== App core =====================
-// State, navigation, the Today overview, the status banner and boot.
-// The sections live in hydration.js, work.js, clock.js and settings.js.
+// ===================== Job clock =====================
+// Data: S.clk = clock-data.json
+//   { settings: { startShift, endShift, dayTarget },
+//     days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }
+//
+// A day is a list of events, like tapping a card on the sensor at work. The
+// kind k of an event is
+//   w  start / back to work       l  lunch        e  leave
+//   or a time-off type (vacation, doctor, sick, trip, care, driving, ...).
+// Every event sets the state you are in, and the state lasts until the next
+// event. Time off therefore carries over midnight, weekends and holidays until
+// you press Start (or Leave). Work and lunch never carry into the next day.
+//
+// What the buttons record:
+//   Start  - the first one of the day is recorded as now + startShift (+5);
+//            after lunch or time off it is exact. After a lunch it is at least
+//            30 minutes after the lunch started.
+//   Leave  - now + endShift (-5).
+//   Others - exact time.
+// Days without any events (and not inside a time-off span) are ignored: they
+// never count as missing hours. Saturdays and Sundays inside a time-off span
+// do not count as time off either.
+//
+// `off` on a day (hours only) is a partial-day adjustment typed into the form:
+// that many minutes of the type are taken off the target.
 
-// If an older copy of a file is still deployed (or cached), say so plainly
-// instead of failing with a vague error.
-(function () {
-	const need = {
-		'js/github.js': typeof Store,
-		'js/hydration.js': typeof hydInit,
-		'js/work.js': typeof workInit,
-		'js/clock.js': typeof clockInit,
-		'js/settings.js': typeof settingsInit,
-		'js/chart.js': typeof chartInit,
-	};
-	const bad = Object.keys(need).filter((k) => need[k] === 'undefined');
-	if (bad.length) {
-		const m = `These files are missing or are an old version: ${bad.join(', ')}. Upload the new copies, then hard-refresh (Ctrl+F5).`;
-		document.addEventListener('DOMContentLoaded', () => {
-			const b = document.getElementById('banner');
-			document.getElementById('bannerMsg').textContent = m;
-			document.getElementById('bannerBtn').hidden = true;
-			b.className = 'banner err';
-			b.hidden = false;
-		});
-		throw new Error(m);
-	}
-})();
+const EV_BASE = { w: 'Work', l: 'Lunch', e: 'Leave' };
 
-const VIEWS = ['today', 'water', 'discord', 'clock', 'staff', 'settings'];
+// Every kind of time off, in the order shown in the picker, legend and stats.
+// k = stored kind, label = full name, short = name in the chart legend.
+// Colours are the --<k> variables in style.css, icons are in HUB_ICONS (app.js).
+const OFF_DEFS = [
+	{ k: 'vacation', label: 'Vacation', short: 'Vacation' },
+	{ k: 'doctor', label: 'Doctor', short: 'Doctor' },
+	{ k: 'sick', label: 'Sick day', short: 'Sick' },
+	{ k: 'trip', label: 'Business trip', short: 'Trip' },
+	{ k: 'care', label: 'Family care leave', short: 'Family care' },
+	{ k: 'driving', label: 'Driving', short: 'Driving' },
+	{ k: 'training', label: 'Training', short: 'Training' },
+	{ k: 'parental', label: 'Parental leave', short: 'Parental' },
+	{ k: 'bereavement', label: 'Bereavement', short: 'Bereavement' },
+];
+const OFF_TYPES = {};
+OFF_DEFS.forEach((d) => (OFF_TYPES[d.k] = d.label));
+const isOffKind = (k) => !!OFF_TYPES[k];
+const evLabel = (k) => EV_BASE[k] || OFF_TYPES[k] || k;
+const evColor = (k) =>
+	k === 'w' ? '--work' : k === 'l' ? '--lunch' : '--' + k;
 
-// Current data for each file (read-only; every change goes through Store.commit).
-const S = { work: null, hyd: null, clk: null, stf: null };
+// Lunch lasts at least this long: ending it earlier still records start + 30.
+const LUNCH_MIN = 30;
+// Events recorded by a button can be a few minutes ahead of the clock (start
+// shift, minimum lunch). They already count for "what state am I in".
+const CLK_AHEAD = LUNCH_MIN + 10;
 
-let cur = 'today';
-let lastRefresh = Date.now();
-let lastDay = ymd(new Date());
-let runtimeError = null;
-let localBannerDismissed = false;
+let clkTlMode = 'week'; // week | day
+let clkTlOff = 0; // periods back from now
 
-function rebuild() {
-	S.work = Store.get('work');
-	S.hyd = Store.get('hydration');
-	S.clk = Store.get('clock');
-	S.stf = Store.get('staff');
-}
-
-/* ---------- navigation ---------- */
-function show(v) {
-	if (VIEWS.indexOf(v) < 0) v = 'today';
-	cur = v;
-	document.body.dataset.v = v;
-	$$('.view').forEach((x) => {
-		x.hidden = x.id !== 'v-' + v;
-	});
-	// Staff lives inside the Discord section, so Discord stays lit on both pages
-	const navV = v === 'staff' ? 'discord' : v;
-	$$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === navV));
-	$('.brand').classList.toggle('on', v === 'today');
-	$$('.dseg .tab').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-	$('#fabToday').classList.remove('away');
-	$('#gear').classList.toggle('on', v === 'settings');
-	try {
-		localStorage.setItem('daybook-view', v);
-	} catch (e) {}
-	try {
-		if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
-	} catch (e) {}
-	window.scrollTo(0, 0);
-	renderAll(v === 'settings');
-}
-
-/* ---------- banner + sync status ---------- */
-const SYNC_TEXT = {
-	loading: 'Loading…',
-	synced: 'Synced',
-	saving: 'Saving…',
-	error: 'Sync problem',
-	local: 'This device only',
+const clkSettings = () => S.clk.settings;
+const clkDay = (k) => S.clk.days[k] || null;
+const dayNum = (date) => {
+	const p = date.split('-');
+	return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000);
 };
+const fmtT = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+const clkDateLabel = (k) =>
+	loc(new Date(k + 'T00:00'), {
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+	});
 
-function renderSyncStatus() {
-	const s = Store.status;
-	const el = $('#sync');
-	el.textContent = SYNC_TEXT[s] || s;
-	el.className =
-		'syncbtn' + (s === 'synced' ? ' ok' : s === 'error' ? ' bad' : '');
+// hours-only adjustment for a day ({ type, min }) or null
+const dayOff = (d) =>
+	d && d.off && OFF_TYPES[d.off.type] && Number(d.off.min) > 0 ? d.off : null;
+const offLabel = (o) =>
+	`${OFF_TYPES[o.type]} ${formatMinutesAsHM(Number(o.min))}`;
+
+/* ---------- reading the events ---------- */
+// Sorted list of every event plus the events of each day, rebuilt whenever the
+// data changes (S.clk is a new object after each change).
+let clkIdx = null;
+function clkIndex() {
+	if (clkIdx && clkIdx.src === S.clk) return clkIdx;
+	const by = {};
+	const list = [];
+	Object.keys(S.clk.days)
+		.sort()
+		.forEach((date) => {
+			const day = S.clk.days[date];
+			const raw = day && Array.isArray(day.ev) ? day.ev : [];
+			const evs = [];
+			raw.forEach((e, i) => {
+				if (!e || !/^\d{1,2}:\d{2}$/.test(e.t)) return;
+				if (!EV_BASE[e.k] && !OFF_TYPES[e.k]) return;
+				evs.push({
+					date,
+					t: e.t,
+					m: toMin(e.t),
+					k: e.k,
+					i,
+					abs: dayNum(date) * 1440 + toMin(e.t),
+				});
+			});
+			evs.sort((a, b) => a.m - b.m || a.i - b.i);
+			if (evs.length) {
+				by[date] = evs;
+				evs.forEach((e) => list.push(e));
+			}
+		});
+	clkIdx = { src: S.clk, by, list, memo: {} };
+	return clkIdx;
 }
 
-function renderBanner() {
-	const el = $('#banner');
-	const msg = $('#bannerMsg');
-	const btn = $('#bannerBtn');
-	let kind = null;
-	if (runtimeError) {
-		kind = 'err';
-		msg.textContent = runtimeError;
-		btn.textContent = 'Dismiss';
-		btn.dataset.act = 'dismiss';
-	} else if (Store.status === 'error') {
-		kind = 'err';
-		const e = Store.lastError;
-		const auth =
-			e && (e.status === 401 || e.status === 403 || e.status === 404);
-		msg.textContent = e
-			? `Couldn't sync with GitHub: ${e.message}${Store.queue.length ? ' Your changes are kept and will be saved once it works.' : ''}`
-			: "Couldn't sync with GitHub.";
-		btn.textContent = auth ? 'Open settings' : 'Retry';
-		btn.dataset.act = auth ? 'settings' : 'retry';
-	} else if (Store.mode === 'local' && !localBannerDismissed) {
-		kind = 'info';
-		msg.textContent =
-			"GitHub isn't set up yet, so data is saved on this device only.";
-		btn.textContent = 'Connect';
-		btn.dataset.act = 'settings';
+// The last event before an absolute minute (days since 1970 * 1440 + minute).
+function clkLastBefore(limit) {
+	const l = clkIndex().list;
+	let lo = 0;
+	let hi = l.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (l[mid].abs < limit) lo = mid + 1;
+		else hi = mid;
 	}
-	el.hidden = !kind;
-	el.className = 'banner' + (kind === 'err' ? ' err' : '');
+	return lo ? l[lo - 1] : null;
 }
 
-window.addEventListener('error', (e) => {
-	runtimeError = `Error in ${(e.filename || 'script').split('/').pop()} line ${e.lineno || '?'}: ${e.message || 'unknown error'}`;
-	console.error(e.error || e.message);
-	try {
-		renderBanner();
-	} catch (_) {}
-});
-window.addEventListener('unhandledrejection', (e) => {
-	const r = e.reason;
-	runtimeError = `Unhandled error: ${(r && r.message) || (typeof r === 'string' ? r : 'promise rejected')}`;
-	console.error(r);
-	try {
-		renderBanner();
-	} catch (_) {}
-});
+// What you are doing right now: { k } with k = null (not working), 'w', 'l' or
+// a time-off type. For time off, date/t say since when.
+function clkState() {
+	const now = new Date();
+	const today = ymd(now);
+	const nowAbs = dayNum(today) * 1440 + now.getHours() * 60 + now.getMinutes();
+	const last = clkLastBefore(nowAbs + CLK_AHEAD + 1);
+	if (!last || last.k === 'e') return { k: null };
+	if (isOffKind(last.k)) return { k: last.k, date: last.date, t: last.t };
+	// work and lunch do not carry over midnight
+	if (last.date !== today) return { k: null, stale: true };
+	return { k: last.k, date: last.date, t: last.t };
+}
 
-/* ---------- Today ---------- */
-// Job clock bar: worked (grey), time off (a colour per type), and against the daily target
-// the missing part (red, only once the day is finished) or the extra (green).
-function clkBar(day, w) {
+// The segments of one day: [{ a, b, k, open, carry }] in minutes. `open` = no
+// later event closed it (work: still running today, or never ended on a past
+// day); `carry` = time off that started on an earlier day.
+function clkSegs(date) {
+	const ix = clkIndex();
+	const evs = ix.by[date] || [];
+	const prev = clkLastBefore(dayNum(date) * 1440);
+	const carried = prev && isOffKind(prev.k) ? prev.k : null;
+	const segs = [];
+	let state = carried;
+	let from = 0;
+	let carry = !!carried;
+	evs.forEach((e) => {
+		if (state && e.m > from)
+			segs.push({ a: from, b: e.m, k: state, open: false, carry });
+		state = e.k === 'e' ? null : e.k;
+		from = e.m;
+		carry = false;
+	});
+	if (state) segs.push({ a: from, b: 1440, k: state, open: true, carry });
+	return { segs, evs, carried };
+}
+
+// Minutes "now" for the running total: as if Leave were pressed right now.
+function clkNowEnd() {
+	const shift = Number(clkSettings().endShift) || 0;
+	const n = new Date();
+	return Math.min(
+		1439,
+		Math.max(0, n.getHours() * 60 + n.getMinutes() + shift),
+	);
+}
+
+// Everything the rest of the page needs to know about one day.
+//   worked    minutes worked (finished work segments, plus the running one today)
+//   off       { type: minutes } time off counted for the day
+//   expected  the target for the day, less time off
+//   live      today, work still running
+//   incomplete  a past day where work was started but never ended
+function clkCalc(date) {
+	const ix = clkIndex();
+	const today = ymd(new Date());
+	if (date !== today && ix.memo[date]) return ix.memo[date];
+	const { segs, evs, carried } = clkSegs(date);
+	let worked = 0;
+	let live = false;
+	let incomplete = false;
+	const hasWork = segs.some((s) => s.k === 'w');
+	segs.forEach((s) => {
+		if (s.k !== 'w') return;
+		if (!s.open) worked += s.b - s.a;
+		else if (date === today) {
+			live = true;
+			worked += Math.max(0, clkNowEnd() - s.a);
+		} else incomplete = true;
+	});
+	// a day whose work was never ended counts nothing until the Leave is added
+	if (incomplete) worked = 0;
 	const target = Number(clkSettings().dayTarget) || 0;
-	const o = dayOff(day);
-	const off = o ? dayOffMinutes(day) : 0;
-	let work = w || 0;
-	const sum = work + off;
-	const seg = (m, col) =>
-		`<span style="width:${((m / Math.max(target, sum, 1)) * 100).toFixed(2)}%;background:var(${col})"></span>`;
-	let html = '';
-	if (sum > target && work > 0) {
-		const extra = Math.min(work, sum - target);
-		html +=
-			seg(work - extra, '--hours') +
-			(o ? seg(off, '--' + offKey(o)) : '') +
-			seg(extra, '--pos');
-	} else {
-		html += seg(work, '--hours') + (o ? seg(off, '--' + offKey(o)) : '');
-		if (day.e && target > sum) html += seg(target - sum, '--neg');
+	const wd = new Date(date + 'T00:00').getDay();
+	const weekend = wd === 0 || wd === 6;
+	const off = {};
+	let offTotal = 0;
+	let left = Math.max(0, target - worked);
+	if (!(weekend && !hasWork)) {
+		segs.forEach((s) => {
+			if (!isOffKind(s.k)) return;
+			// time off carried in from yesterday is not counted on a day you work:
+			// pressing Start means you were back
+			if (hasWork && s.carry) return;
+			const take = Math.min(s.b - s.a, left);
+			if (take > 0) {
+				off[s.k] = (off[s.k] || 0) + take;
+				offTotal += take;
+				left -= take;
+			}
+		});
 	}
-	return html;
+	const part = dayOff(clkDay(date));
+	if (part) {
+		off[part.type] = (off[part.type] || 0) + Number(part.min);
+		offTotal += Number(part.min);
+	}
+	const out = {
+		date,
+		worked,
+		off,
+		offTotal,
+		expected: Math.max(0, target - offTotal),
+		live,
+		incomplete,
+		hasWork,
+		segs,
+		evs,
+		carried,
+		part,
+	};
+	if (date !== today) ix.memo[date] = out;
+	return out;
 }
 
-function renderToday() {
-	$('#todayDate').textContent = loc(new Date(), {
+/* ---------- recording ---------- */
+// The time a button would record right now (also the preview shown on it).
+function clkPreview(k, st) {
+	const now = new Date();
+	const today = ymd(now);
+	const evs = clkIndex().by[today] || [];
+	let m = now.getHours() * 60 + now.getMinutes();
+	if (k === 'w') {
+		if (st.k === 'l' && st.date === today)
+			m = Math.max(m, toMin(st.t) + LUNCH_MIN);
+		else if (!evs.some((e) => e.k === 'w'))
+			m += Number(clkSettings().startShift) || 0;
+	} else if (k === 'e') m += Number(clkSettings().endShift) || 0;
+	// never earlier than what is already recorded today, never past midnight
+	if (evs.length) m = Math.max(m, evs[evs.length - 1].m);
+	return fmtT(Math.min(1439, Math.max(0, m)));
+}
+
+function clkAvail(st) {
+	return {
+		w: st.k !== 'w',
+		l: st.k === 'w',
+		e: st.k !== null,
+	};
+}
+
+// Change the events of one day and keep them in time order.
+function clkCommit(date, fn, msg) {
+	Store.commit(
+		'clock',
+		(d) => {
+			const days = d.days || (d.days = {});
+			const day = days[date] || (days[date] = {});
+			fn(day, d);
+			if (Array.isArray(day.ev)) {
+				day.ev.sort((a, b) => toMin(a.t) - toMin(b.t));
+				if (!day.ev.length) delete day.ev;
+			}
+			if (!Object.keys(day).length) delete days[date];
+		},
+		msg,
+	);
+}
+
+function clkRecord(k) {
+	const st = clkState();
+	if (EV_BASE[k] ? !clkAvail(st)[k] : st.k === k) return;
+	const today = ymd(new Date());
+	const t = clkPreview(k, st);
+	clkCommit(
+		today,
+		(day) => (day.ev || (day.ev = [])).push({ t, k }),
+		`${evLabel(k).toLowerCase()} ${today} ${t}`,
+	);
+}
+
+function clkUndo() {
+	const today = ymd(new Date());
+	const evs = clkIndex().by[today];
+	if (!evs || !evs.length) return;
+	const last = evs[evs.length - 1];
+	clkCommit(
+		today,
+		(day) => day.ev.splice(last.i, 1),
+		`undo ${evLabel(last.k).toLowerCase()} ${today}`,
+	);
+}
+
+/* ---------- the top card: state, buttons ---------- */
+function clkSince(st) {
+	if (!st.date) return '';
+	return st.date === ymd(new Date())
+		? `since ${st.t}`
+		: `since ${clkDateLabel(st.date)} ${st.t}`;
+}
+
+function clockLive() {
+	const today = ymd(new Date());
+	const st = clkState();
+	const c = clkCalc(today);
+	const t = c.expected;
+	let txt;
+	if (st.k === 'w')
+		txt = `On the clock · ${formatMinutesAsHM(c.worked)} so far`;
+	else if (st.k === 'l')
+		txt = `On lunch · ${formatMinutesAsHM(c.worked)} so far`;
+	else if (st.k) txt = `${OFF_TYPES[st.k]} · ${clkSince(st)}`;
+	else if (c.worked > 0 && c.evs.some((e) => e.k === 'e'))
+		txt = `Done · ${formatMinutesAsHM(c.worked)} worked (${formatSignedMinutes(c.worked - t)} vs target)`;
+	else txt = 'Not started yet.';
+	if (c.part) txt += ` · ${offLabel(c.part)}`;
+	const el = $('#clkSum');
+	if (el.textContent !== txt) el.textContent = txt;
+}
+
+function clkNowHtml(st) {
+	const c = clkCalc(ymd(new Date()));
+	let icon = 'idle';
+	let label = 'Not working';
+	let col = '--idle';
+	let sub = hm(new Date());
+	if (st.k === 'w')
+		[icon, label, col, sub] = ['work', 'Working', '--work', clkSince(st)];
+	else if (st.k === 'l')
+		[icon, label, col, sub] = [
+			'lunch',
+			'Having lunch',
+			'--lunch',
+			clkSince(st),
+		];
+	else if (st.k)
+		[icon, label, col, sub] = [
+			st.k,
+			OFF_TYPES[st.k],
+			'--' + st.k,
+			clkSince(st),
+		];
+	else if (c.worked > 0 && c.evs.some((e) => e.k === 'e')) {
+		const e = c.evs.filter((x) => x.k === 'e').pop();
+		[icon, label, col, sub] = ['done', 'Work done', '--done', `ended ${e.t}`];
+	}
+	return `${statusIconSvg(icon, 'nowico').replace('<svg ', `<svg style="color:var(${col})" `)}<div><div class="nowl">${esc(label)}</div><div class="muted small">${esc(sub)}</div></div>`;
+}
+
+function clkTilesHtml(st) {
+	return OFF_DEFS.map((d) => {
+		const cur = st.k === d.k;
+		return `<button class="otile${cur ? ' cur' : ''}" type="button" data-ev="${d.k}" style="--oc: var(--${d.k})"${cur ? ' disabled' : ''}>${statusIconSvg(d.k, '')}<span>${esc(d.label)}</span></button>`;
+	}).join('');
+}
+
+function renderClock(force) {
+	const today = ymd(new Date());
+	const st = clkState();
+	const evs = clkIndex().by[today] || [];
+	$('#clkDate').textContent = loc(new Date(), {
 		weekday: 'long',
 		day: 'numeric',
 		month: 'long',
 	});
-
-	renderStaffToday();
-
-	// hydration: the same glass as the Hydration tab, at card size
-	const { by, total } = hydTotals(todayHydEntries());
-	const goal = hydGoal();
-	const den = Math.max(total, goal);
-	let gy = 193;
-	let gsvg = '';
-	hydStackOrder(by).forEach((c) => {
-		if (!by[c.key]) return;
-		const h = (by[c.key] / den) * 185;
-		gy -= h;
-		gsvg += `<rect x="0" y="${gy.toFixed(1)}" width="120" height="${(h + 0.5).toFixed(1)}" style="fill:${normHex(c.color)}"/><line class="gmark" x1="0" x2="120" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}"/>`;
+	$('#clkNow').innerHTML = clkNowHtml(st);
+	const av = clkAvail(st);
+	const firstStart = !evs.some((e) => e.k === 'w');
+	$$('#stamps .stamp').forEach((el) => {
+		const k = el.dataset.stamp;
+		const on = av[k];
+		el.className = 'stamp' + (on ? ' next' : '');
+		el.disabled = !on;
+		if (k === 'w')
+			el.querySelector('.sl').textContent = firstStart
+				? 'Start'
+				: 'Back to work';
+		const sh =
+			k === 'w'
+				? st.k === 'l'
+					? `Lunch is at least ${LUNCH_MIN} min`
+					: firstStart
+						? `Press to record now ${Number(clkSettings().startShift) > 0 ? '+' : '−'}${Math.abs(Number(clkSettings().startShift) || 0)} min`
+						: 'Press to record now'
+				: k === 'e'
+					? `Press to record now ${Number(clkSettings().endShift) > 0 ? '+' : '−'}${Math.abs(Number(clkSettings().endShift) || 0)} min`
+					: 'Press to record now';
+		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '–:–';
+		el.querySelector('.sh').textContent = on ? sh : '';
 	});
-	$('#hubWater').innerHTML =
-		`<span class="p-title">Hydration</span>` +
-		`<div class="hubviz"><svg viewBox="0 0 120 200" role="img" aria-label="Glass showing today's intake against the goal"><defs><clipPath id="hgclip"><path d="M18 8H102L93 186Q92 193 85 193H35Q28 193 27 186Z"/></clipPath></defs><g clip-path="url(#hgclip)"><rect x="0" y="0" width="120" height="200" class="glassbg"/>${gsvg}</g><path class="glassline" d="M18 8H102L93 186Q92 193 85 193H35Q28 193 27 186Z"/></svg></div>` +
-		`<div class="p-big">${formatMl(total)}</div><div class="muted">of ${formatMl(goal)}</div>`;
-
-	renderHubWork();
-	renderHubClock();
-}
-
-function renderHubWork() {
-	// Discord time
-	const ts = timerGetState();
-	const t0 = sod(new Date()).getTime();
-	const t1 = addD(sod(new Date()), 1).getTime();
-	// minutes per category today (plus the running timer) -> a full bar
-	const wby = {};
-	const live = workLiveSession();
-	(live ? S.work.sessions.concat(live) : S.work.sessions).forEach((x) => {
-		const m = sessionMinutesIn(x, t0, t1);
-		if (m > 0) wby[x.category] = (wby[x.category] || 0) + m;
-	});
-	// this month's split by category -> a small donut
-	const mStart = new Date(
-		new Date().getFullYear(),
-		new Date().getMonth(),
-		1,
-	).getTime();
-	const mby = {};
-	(live ? S.work.sessions.concat(live) : S.work.sessions).forEach((x) => {
-		const m = sessionMinutesIn(x, mStart, t1);
-		if (m > 0) mby[x.category] = (mby[x.category] || 0) + m;
-	});
-	const mtot = Object.values(mby).reduce((a, b) => a + b, 0);
-	const OR = 48;
-	const IR = 31;
-	const hubUid =
-		'hd' + (window._hubDonutUid = (window._hubDonutUid || 0) + 1) + '-';
-	let defs = '';
-	let ring = '';
-	const segs = workCats().filter((c) => mby[c.key] > 0);
-	if (!segs.length) {
-		ring = `<path fill-rule="evenodd" fill="var(--card2)" d="M50 ${50 - OR}A${OR} ${OR} 0 1 1 49.99 ${50 - OR}ZM50 ${50 - IR}A${IR} ${IR} 0 1 0 50.01 ${50 - IR}Z"/>`;
-	} else if (segs.length === 1) {
-		defs = sliceGradientDef(hubUid + '0', normHex(segs[0].color));
-		ring = `<path fill-rule="evenodd" fill="url(#${hubUid}0)" d="M50 ${50 - OR}A${OR} ${OR} 0 1 1 49.99 ${50 - OR}ZM50 ${50 - IR}A${IR} ${IR} 0 1 0 50.01 ${50 - IR}Z"/>`;
-	} else {
-		let ang = -Math.PI / 2;
-		segs.forEach((c, i) => {
-			const end = ang + (mby[c.key] / mtot) * Math.PI * 2;
-			defs += sliceGradientDef(hubUid + i, normHex(c.color));
-			ring += `<path fill="url(#${hubUid}${i})" stroke="url(#${hubUid}${i})" stroke-width="0.6" stroke-linejoin="round" d="${ringSlicePath(50, 50, IR, OR, ang, end)}"/>`;
-			ang = end;
-		});
-	}
-	ring = `<defs>${defs}</defs>` + ring;
-	const donut = `<div class="hubviz"><svg viewBox="0 0 100 100" role="img" aria-label="This month by category">${ring}<text x="50" y="54" text-anchor="middle" class="donutlbl">${formatMinutesAsHM(mtot)}</text></svg></div>`;
-	let body;
-	if (ts) {
-		body =
-			`<div class="p-big" id="hubTimer">${formatHMS(timerElapsedSeconds(ts))}</div>` +
-			`<div class="muted">${ts.running ? 'Running' : 'Paused'} · ${esc(workCat(ts.category).label)}</div>`;
-	} else {
-		body =
-			`<div class="p-big">${formatMinutesAsHM(workMinutesBetween(t0, t1))}</div>` +
-			`<div class="muted">today</div>`;
-	}
-	body = donut + body;
-	$('#hubWork').innerHTML = `<span class="p-title">Discord</span>` + body;
-}
-
-// Font Awesome Free 7 icons (CC BY 4.0, fontawesome.com/license/free): [viewBox, path]
-const HUB_ICONS = {
-	vacation: [
-		'0 0 512 512',
-		'M497.5 341.1c-5.9 16.7-25.3 23-41.1 15.1l-178.2-89.1-1.6 3.2-88.8 177.7 292.2 0c17.7 0 32 14.3 32 32s-14.3 32-32 32L32 512c-17.7 0-32-14.3-32-32s14.3-32 32-32l84.2 0 103.2-206.3 1.6-3.2-165.4-82.7c-15.8-7.9-22.4-27.3-12.5-42 45.9-68.6 124.1-113.8 212.9-113.8 141.4 0 256 114.6 256 256 0 29.8-5.1 58.5-14.5 85.1z',
-	],
-	doctor: [
-		'0 0 512 512',
-		'M200 48l112 0c4.4 0 8 3.6 8 8l0 40-128 0 0-40c0-4.4 3.6-8 8-8zm-56 8l0 40-80 0C28.7 96 0 124.7 0 160L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-256c0-35.3-28.7-64-64-64l-80 0 0-40c0-30.9-25.1-56-56-56L200 0c-30.9 0-56 25.1-56 56zm80 160c0-8.8 7.2-16 16-16l32 0c8.8 0 16 7.2 16 16l0 40 40 0c8.8 0 16 7.2 16 16l0 32c0 8.8-7.2 16-16 16l-40 0 0 40c0 8.8-7.2 16-16 16l-32 0c-8.8 0-16-7.2-16-16l0-40-40 0c-8.8 0-16-7.2-16-16l0-32c0-8.8 7.2-16 16-16l40 0 0-40z',
-	],
-	sick: [
-		'0 0 512 512',
-		'M296 40c0-22.1-17.9-40-40-40s-40 17.9-40 40c0 44.1-53.3 66.1-84.5 35-15.6-15.6-40.9-15.6-56.6 0s-15.6 40.9 0 56.6c31.2 31.2 9.1 84.5-35 84.5-22.1 0-40 17.9-40 40s17.9 40 40 40c44.1 0 66.1 53.3 35 84.5-15.6 15.6-15.6 40.9 0 56.6s40.9 15.6 56.6 0c31.2-31.2 84.5-9.1 84.5 35 0 22.1 17.9 40 40 40s40-17.9 40-40c0-44.1 53.3-66.1 84.5-35 15.6 15.6 40.9 15.6 56.6 0s15.6-40.9 0-56.6c-31.2-31.2-9.1-84.5 35-84.5 22.1 0 40-17.9 40-40s-17.9-40-40-40c-44.1 0-66.1-53.3-35-84.5 15.6-15.6 15.6-40.9 0-56.6s-40.9-15.6-56.6 0C349.3 106.1 296 84.1 296 40zM160 224a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm160 32a32 32 0 1 1 0 64 32 32 0 1 1 0-64z',
-	],
-	trip: [
-		'0 0 576 512',
-		'M520 200c30.9 0 56 25.1 56 56s-25.1 56-56 56l-127.3 0-159.2 173.6c-6.1 6.6-14.6 10.4-23.6 10.4l-43.7 0c-10.9 0-18.6-10.7-15.2-21.1l54.3-162.9-99.7 0-52.8 66c-3 3.8-7.6 6-12.5 6l-19.8 0c-10.4 0-18-9.8-15.5-19.9L32 256 5 147.9C2.4 137.8 10.1 128 20.5 128l19.8 0c4.9 0 9.5 2.2 12.5 6l52.8 66 99.7 0-54.3-162.9C147.6 26.7 155.3 16 166.2 16l43.7 0c9 0 17.5 3.8 23.6 10.4L392.7 200 520 200z',
-	],
-	care: [
-		'0 0 576 512',
-		'M279.6 31C265.5 11.5 242.9 0 218.9 0 177.5 0 144 33.5 144 74.9l0 2.4c0 64.4 82 133.4 122.2 163.3 13 9.7 30.5 9.7 43.5 0 40.2-30 122.2-98.9 122.2-163.3l0-2.4c0-41.4-33.5-74.9-74.9-74.9-24 0-46.6 11.5-60.7 31L288 42.7 279.6 31zM109.3 341.5L66.7 384 32 384c-17.7 0-32 14.3-32 32l0 64c0 17.7 14.3 32 32 32l320.5 0c29 0 57.3-9.3 80.7-26.5l126.6-93.3c17.8-13.1 21.6-38.1 8.5-55.9s-38.1-21.6-55.9-8.5L392.6 416 280 416c-13.3 0-24-10.7-24-24s10.7-24 24-24l72 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-152.2 0c-33.9 0-66.5 13.5-90.5 37.5z',
-	],
-	holiday: [
-		'0 0 448 512',
-		'M64 32C64 14.3 49.7 0 32 0S0 14.3 0 32L0 480c0 17.7 14.3 32 32 32s32-14.3 32-32l0-121.6 62.7-18.8c41.9-12.6 87.1-8.7 126.2 10.9 42.7 21.4 92.5 24 137.2 7.2l37.1-13.9c12.5-4.7 20.8-16.6 20.8-30l0-247.7c0-23-24.2-38-44.8-27.7l-11.8 5.9c-44.9 22.5-97.8 22.5-142.8 0-36.4-18.2-78.3-21.8-117.2-10.1L64 54.4 64 32z',
-	],
-	training: [
-		'0 0 576 512',
-		'M48 195.8l209.2 86.1c9.8 4 20.2 6.1 30.8 6.1s21-2.1 30.8-6.1l242.4-99.8c9-3.7 14.8-12.4 14.8-22.1s-5.8-18.4-14.8-22.1L318.8 38.1C309 34.1 298.6 32 288 32s-21 2.1-30.8 6.1L14.8 137.9C5.8 141.6 0 150.3 0 160L0 456c0 13.3 10.7 24 24 24s24-10.7 24-24l0-260.2zm48 71.7L96 384c0 53 86 96 192 96s192-43 192-96l0-116.6-142.9 58.9c-15.6 6.4-32.2 9.7-49.1 9.7s-33.5-3.3-49.1-9.7L96 267.4z',
-	],
-	parental: [
-		'0 0 384 512',
-		'M120 88a72 72 0 1 1 144 0 72 72 0 1 1 -144 0zM7.7 144.5c13-17.9 38-21.8 55.9-8.8L99.8 162c26.8 19.5 59.1 30 92.2 30s65.4-10.5 92.2-30l36.2-26.4c17.9-13 42.9-9 55.9 8.8s9 42.9-8.8 55.9l-36.2 26.4c-13.6 9.9-28.1 18.2-43.3 25l0 36.3-192 0 0-36.3c-15.2-6.7-29.7-15.1-43.3-25L16.5 200.3c-17.9-13-21.8-38-8.8-55.9zM97.5 329.3l60.6 53-26 37.2 24.3 24.3c15.6 15.6 15.6 40.9 0 56.6s-40.9 15.6-56.6 0l-48-48C38 438.6 36.1 417 47.2 401.1l50.2-71.8zm128.5 53l60.6-53 50.2 71.8c11.1 15.9 9.2 37.5-4.5 51.2l-48 48c-15.6 15.6-40.9 15.6-56.6 0s-15.6-40.9 0-56.6l24.3-24.3-26-37.2z',
-	],
-	bereavement: [
-		'0 0 512 512',
-		'M496 64c13.2 0 20.7 15.1 12.8 25.6L480 128 480 304c0 79.5-64.5 144-144 144l-112 0-46.3 46.3c-10.4 10.4-26.5 12.4-39.1 4.8L41.5 440.9c-17-10.2-15-35.5 3.4-42.9L160 352C23.8 311.1 7.5 169.8 22 95.7 25.6 77.9 45.3 71.4 61.3 80.2L320 224 320 144c0-44.2 35.8-80 80-80l96 0zm-96 56a24 24 0 1 0 0 48 24 24 0 1 0 0-48zM182.5-9.6c12.4-13.7 33.3-8.9 42.5 7.1l56.4 98.3c-5.8 14.4-9.2 30.1-9.4 46.5L138.1 68c10.1-31.6 27-58.4 44.4-77.6z',
-	],
-	idle: [
-		'0 0 512 512',
-		'M277.8 8.6c-12.3-11.4-31.3-11.4-43.5 0l-224 208c-9.6 9-12.8 22.9-8 35.1S18.8 272 32 272l16 0 0 176c0 35.3 28.7 64 64 64l288 0c35.3 0 64-28.7 64-64l0-176 16 0c13.2 0 25-8.1 29.8-20.3s1.6-26.2-8-35.1l-224-208zM200 256a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zM144 432c0-44.2 35.8-80 80-80l64 0c44.2 0 80 35.8 80 80 0 8.8-7.2 16-16 16l-192 0c-8.8 0-16-7.2-16-16z',
-	],
-	lunch: [
-		'0 0 512 512',
-		'M0 176c0-35.3 28.7-64 64-64 .5 0 1.1 0 1.6 0 7.4-36.5 39.7-64 78.4-64 15 0 29 4.1 40.9 11.2 13.3-25.7 40.1-43.2 71.1-43.2s57.8 17.6 71.1 43.2c12-7.1 26-11.2 40.9-11.2 38.7 0 71 27.5 78.4 64 .5 0 1.1 0 1.6 0 35.3 0 64 28.7 64 64 0 11.7-3.1 22.6-8.6 32L8.6 208C3.1 198.6 0 187.7 0 176zM0 283.4C0 268.3 12.3 256 27.4 256l457.1 0c15.1 0 27.4 12.3 27.4 27.4 0 70.5-44.4 130.7-106.7 154.1L403.5 452c-2 16-15.6 28-31.8 28l-231.5 0c-16.1 0-29.8-12-31.8-28l-1.8-14.4C44.4 414.1 0 353.9 0 283.4z',
-	],
-	work: [
-		'0 0 576 512',
-		'M32 0C14.3 0 0 14.3 0 32S14.3 64 32 64l72.9 0 92.1 276.2c-22.5 17.6-37 45-37 75.8 0 53 43 96 96 96 52.4 0 95.1-42 96-94.3l202.1-67.4c16.8-5.6 25.8-23.7 20.2-40.5s-23.7-25.8-40.5-20.2L331.8 357c-17.2-22.1-43.9-36.5-74-37L165.7 43.8C156.9 17.6 132.5 0 104.9 0L32 0zM208 416a48 48 0 1 1 96 0 48 48 0 1 1 -96 0zM280.5 89.3c-25.2 8.2-39 35.3-30.8 60.5l39.6 121.7c8.2 25.2 35.3 39 60.5 30.8l121.7-39.6c25.2-8.2 39-35.3 30.8-60.5L462.8 80.5c-8.2-25.2-35.3-39-60.5-30.8L280.5 89.3z',
-	],
-	done: [
-		'0 0 512 512',
-		'M256 512a256 256 0 1 0 0-512 256 256 0 1 0 0 512zM374 145.7c10.7 7.8 13.1 22.8 5.3 33.5L260.7 342.9c-4.6 6.3-11.7 10.3-19.5 10.9s-15.5-2.1-21-7.7l-80-80c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l57.5 57.5 102-140.2c7.8-10.7 22.8-13.1 33.5-5.3z',
-	],
-};
-
-const STATUS_COLOR = {
-	work: '--work',
-	lunch: '--lunch',
-	idle: '--idle',
-	done: '--done',
-	vacation: '--vacation',
-	doctor: '--doctor',
-	sick: '--sick',
-	trip: '--trip',
-	care: '--care',
-	holiday: '--holiday',
-	training: '--training',
-	parental: '--parental',
-	bereavement: '--bereavement',
-};
-
-// Which status icon a (job clock) day is in. Used by the Today card and the
-// week log; the Today card adds the wording around it.
-function dayStatus(day) {
-	day = day || {};
-	const off = dayOff(day);
-	if (off && isFullOff(off) && !day.s) return offKey(off);
-	if (day.e) return 'done';
-	if (day.ls && !day.le) return 'lunch';
-	if (day.s) return 'work';
-	return 'idle';
-}
-
-function statusIconSvg(key, cls) {
-	const i = HUB_ICONS[key] || HUB_ICONS.idle;
-	return `<svg class="${cls}" viewBox="${i[0]}" aria-hidden="true"><path d="${i[1]}"/></svg>`;
-}
-
-// Fill every <svg data-ico="work"> placeholder in the page with its icon.
-function fillStatusIcons() {
-	$$('svg[data-ico]').forEach((s) => {
-		const i = HUB_ICONS[s.dataset.ico];
-		if (!i || s.dataset.filled === s.dataset.ico) return;
-		s.setAttribute('viewBox', i[0]);
-		s.innerHTML = `<path d="${i[1]}"/>`;
-		s.dataset.filled = s.dataset.ico;
-	});
-}
-
-function renderHubClock() {
-	// job clock: what you are doing right now, as an icon, with its time
-	const day = clkDay(ymd(new Date())) || {};
-	const w = liveWorked(day);
-	const off = dayOff(day);
-	const nowHM = hm(new Date());
-	let icon, color, label, time;
-	if (off && isFullOff(off) && !day.s) {
-		icon = off.type;
-		color = `var(--${offKey(off)})`;
-		label = offLabel(off);
-		time = 'all day';
-	} else if (day.e) {
-		icon = 'done';
-		color = 'var(--done)';
-		label = 'Work done';
-		time = `ended ${day.e}`;
-	} else if (day.ls && !day.le) {
-		icon = 'lunch';
-		color = 'var(--lunch)';
-		label = 'Having lunch';
-		time = `since ${day.ls}`;
-	} else if (day.s) {
-		icon = 'work';
-		color = 'var(--work)';
-		label = 'Working';
-		time = `since ${day.s}`;
-	} else {
-		icon = 'idle';
-		color = 'var(--idle)';
-		label = 'Not working';
-		time = nowHM;
-	}
-	const extra = off && !isFullOff(off) ? ` · ${esc(offLabel(off))}` : '';
-	$('#hubClock').innerHTML =
-		`<span class="p-title">Job clock</span>` +
-		`<div class="hubviz status" style="color:${color}"><svg viewBox="${HUB_ICONS[icon][0]}" aria-hidden="true"><path d="${HUB_ICONS[icon][1]}"/></svg></div>` +
-		`<div class="p-big hubstate">${label}</div>` +
-		`<div class="muted">${time}</div>` +
-		(w != null || extra
-			? `<div class="muted">${w != null ? formatMinutesAsHM(w) + ' worked' : ''}${w != null ? extra : extra.replace(/^ · /, '')}</div>`
-			: '');
-}
-
-/* ---------- render everything that is visible ---------- */
-function renderAll(forceSettings) {
-	renderSyncStatus();
-	renderBanner();
-	renderToday();
-	fillStatusIcons();
-	if (cur === 'staff') renderStaff();
-	if (cur === 'water') renderWater();
-	if (cur === 'discord') renderWork();
-	if (cur === 'clock') renderClock(false);
-	if (cur === 'settings') renderSettings(!!forceSettings);
-}
-
-// Once a second: running timer, live clock, midnight rollover.
-// Bars and charts that include "now" are redrawn every few seconds.
-let tickN = 0;
-function tick() {
-	const ts = timerGetState();
-	tickN++;
-	if (ts && ts.running && tickN % 5 === 0) {
-		renderHubWork();
-		if (cur === 'discord') chartDraw('work');
-	}
-	if (tickN % 15 === 0) {
-		renderHubClock();
-		if (cur === 'clock') chartDraw('clock');
-	}
-	if (ts) {
-		const t = formatHMS(timerElapsedSeconds(ts));
-		const a = $('#timerDisp');
-		const b = $('#hubTimer');
-		if (a && a.textContent !== t) a.textContent = t;
-		if (b && b.textContent !== t) b.textContent = t;
-	} else {
-		const a = $('#timerDisp');
-		if (a && a.textContent !== '00:00:00') a.textContent = '00:00:00';
-	}
-	if (cur === 'clock') {
-		clockLive();
-		const nx = nextStep(clkDay(ymd(new Date())));
-		if (nx) {
-			const el = $('#st-' + nx.k + ' .sv');
-			if (el) el.textContent = shiftTime(nx);
-		}
-	}
-	const today = ymd(new Date());
-	if (today !== lastDay) {
-		lastDay = today;
-		renderAll();
-	}
-}
-
-/* ---------- floating Today button: hides while scrolling down ---------- */
-let lastY = 0;
-window.addEventListener(
-	'scroll',
-	() => {
-		const y = window.scrollY;
-		if (Math.abs(y - lastY) < 8) return;
-		$('#fabToday').classList.toggle('away', y > lastY && y > 80);
-		lastY = y;
-	},
-	{ passive: true },
-);
-
-/* ---------- events ---------- */
-document.addEventListener('click', (e) => {
-	const t = e.target.closest('button,a,[data-v]:not(body)');
-	if (!t) return;
-	if (t.dataset.v) {
-		e.preventDefault();
-		show(t.dataset.v);
-		return;
-	}
-	const act = t.dataset.act;
-	if (act === 'quick-water') {
-		const q = quickDrink();
-		if (q) addDrink(q.key, tapAmount(q.key));
-	} else if (act === 'hub-stamp') {
-		const nx = nextStep(clkDay(ymd(new Date())));
-		if (nx) pressStamp(nx.k);
-	}
-});
-
-$('#bannerBtn').addEventListener('click', (e) => {
-	const act = e.currentTarget.dataset.act;
-	if (act === 'dismiss') {
-		runtimeError = null;
-		renderBanner();
-	} else if (act === 'retry') {
-		lastRefresh = Date.now();
-		Store.flushNow().then(() => Store.refresh());
-	} else if (act === 'settings') {
-		show('settings');
-	}
-});
-
-$('#sync').addEventListener('click', () => {
-	if (Store.mode === 'local') {
-		show('settings');
-		return;
-	}
-	lastRefresh = Date.now();
-	if (Store.queue.length) Store.flushNow();
-	else Store.refresh();
-});
-
-document.addEventListener('visibilitychange', () => {
 	if (
-		document.visibilityState === 'visible' &&
-		Store.mode === 'github' &&
-		!Store.queue.length &&
-		Date.now() - lastRefresh > 15000
+		force ||
+		!$('#clkTiles').dataset.k ||
+		$('#clkTiles').dataset.k !== String(st.k)
 	) {
-		lastRefresh = Date.now();
-		Store.refresh();
+		$('#clkTiles').innerHTML = clkTilesHtml(st);
+		$('#clkTiles').dataset.k = String(st.k);
 	}
-});
-
-/* ---------- boot ---------- */
-function init() {
-	Store.init();
-	rebuild();
-	Store.onChange = () => {
-		rebuild();
-		renderAll();
-	};
-	Store.onStatus = () => {
-		renderSyncStatus();
-		renderBanner();
-	};
-
-	hydInit();
-	workInit();
-	clockInit();
-	staffInit();
-	settingsInit();
-
-	let start = 'today';
-	try {
-		const h = location.hash.slice(1);
-		start =
-			VIEWS.indexOf(h) >= 0
-				? h
-				: localStorage.getItem('daybook-view') || 'today';
-	} catch (e) {}
-	show(start);
-	setInterval(tick, 1000);
-	Store.load().catch(() => {});
+	$('#clkUndo').disabled = !evs.length;
+	clockLive();
+	chartDraw('clock');
+	renderTimeline();
+	if (force || !$('#clkEvents').contains(document.activeElement))
+		renderEvents();
 }
 
-init();
+// once a second while the page is open: running total and button previews
+function clockTick() {
+	clockLive();
+	const st = clkState();
+	const av = clkAvail(st);
+	$$('#stamps .stamp').forEach((el) => {
+		const k = el.dataset.stamp;
+		if (av[k]) el.querySelector('.sv').textContent = clkPreview(k, st);
+	});
+}
+
+/* ---------- timeline (day / week) ---------- */
+function clkPeriod() {
+	const T = sod(new Date());
+	if (clkTlMode === 'day') {
+		const d = addD(T, clkTlOff);
+		return {
+			dates: [ymd(d)],
+			title:
+				clkTlOff === 0
+					? 'Today'
+					: loc(d, { weekday: 'long', day: 'numeric', month: 'long' }),
+		};
+	}
+	const m = mondayOf(addD(T, 7 * clkTlOff));
+	return {
+		dates: [0, 1, 2, 3, 4, 5, 6].map((i) => ymd(addD(m, i))),
+		title: (clkTlOff === 0 ? 'This week · ' : '') + weekTitle(m),
+	};
+}
+
+function clkBarHtml(c) {
+	const today = ymd(new Date());
+	return c.segs
+		.map((s) => {
+			let a = s.a;
+			let b = Math.min(s.b, 1440);
+			const run = s.k === 'w' && s.open;
+			if (run) {
+				if (c.date !== today) return ''; // never ended: shown in the list below
+				b = Math.max(a, clkNowEnd());
+			}
+			if (b <= a) return '';
+			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
+		})
+		.join('');
+}
+
+function renderTimeline() {
+	const p = clkPeriod();
+	const today = ymd(new Date());
+	$$('#clkTlCard [data-tlmode]').forEach((b) =>
+		b.classList.toggle('on', b.dataset.tlmode === clkTlMode),
+	);
+	$('#tlTitle').textContent = p.title;
+	$('[data-tlnav="1"]').disabled = clkTlOff >= 0;
+	const kinds = {};
+	let sum = 0;
+	let bal = 0;
+	let counted = 0;
+	const rows = p.dates
+		.map((date) => {
+			const c = clkCalc(date);
+			c.segs.forEach((s) => (kinds[s.k] = true));
+			if (c.worked > 0) {
+				sum += c.worked;
+				if (!c.live) {
+					bal += c.worked - c.expected;
+					counted++;
+				}
+			}
+			const lab = loc(new Date(date + 'T00:00'), {
+				weekday: 'short',
+				day: 'numeric',
+			});
+			return `<div class="tlrow${date === today ? ' today' : ''}${clkTlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span><div class="tlbar">${clkBarHtml(c)}</div></div>`;
+		})
+		.join('');
+	$('#clkTl').innerHTML =
+		rows +
+		`<div class="tlrow tlaxis"><span class="tllab"></span><div class="tlticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`;
+	const order = ['w', 'l'].concat(OFF_DEFS.map((d) => d.k));
+	$('#tlLegend').innerHTML = order
+		.filter((k) => kinds[k])
+		.map(
+			(k) =>
+				`<span class="lg"><i style="background:var(${evColor(k)})"></i>${esc(evLabel(k))}</span>`,
+		)
+		.join('');
+	$('#tlSum').textContent =
+		`${clkTlMode === 'day' ? 'Day' : 'Week'} total ${formatMinutesAsHM(sum)}${counted ? ` · ${formatSignedMinutes(bal)} vs target` : ''}`;
+}
+
+/* ---------- the event list (editable) ---------- */
+function evOptions(sel) {
+	const kinds = ['w', 'l', 'e'].concat(OFF_DEFS.map((d) => d.k));
+	return kinds
+		.map(
+			(k) =>
+				`<option value="${k}"${k === sel ? ' selected' : ''}>${esc(evLabel(k))}</option>`,
+		)
+		.join('');
+}
+
+function evIcon(k) {
+	const ik = k === 'w' ? 'work' : k === 'l' ? 'lunch' : k === 'e' ? 'done' : k;
+	return statusIconSvg(ik, 'dico').replace(
+		'<svg ',
+		`<svg style="color:var(${evColor(k)})" `,
+	);
+}
+
+function renderEvents() {
+	const p = clkPeriod();
+	const today = ymd(new Date());
+	$('#edTitle').textContent = p.title;
+	const html = p.dates
+		.map((date) => {
+			const c = clkCalc(date);
+			const d = new Date(date + 'T00:00');
+			const head = loc(d, { weekday: 'short', day: 'numeric', month: 'short' });
+			const info = [];
+			if (c.worked > 0)
+				info.push(
+					`${formatMinutesAsHM(c.worked)} worked${c.live ? '' : ` (${formatSignedMinutes(c.worked - c.expected)})`}`,
+				);
+			const rows = c.evs
+				.map(
+					(e) =>
+						`<div class="evrow">${evIcon(e.k)}<input class="cell" type="time" data-ed="${date}|${e.i}" value="${e.t.length === 4 ? '0' + e.t : e.t}" aria-label="${esc(head)} time" /><select data-et="${date}|${e.i}" aria-label="${esc(head)} kind">${evOptions(e.k)}</select><button class="x del" type="button" data-evdel="${date}|${e.i}" aria-label="Delete event">×</button></div>`,
+				)
+				.join('');
+			const carried = c.carried
+				? `<div class="evrow note muted">${evIcon(c.carried)}<span>${esc(OFF_TYPES[c.carried])} continues from an earlier day</span></div>`
+				: '';
+			const part = c.part
+				? `<div class="evrow">${evIcon(c.part.type)}<span class="grow">${esc(offLabel(c.part))} <span class="muted">(hours only)</span></span><button class="x del" type="button" data-partdel="${date}" aria-label="Remove">×</button></div>`
+				: '';
+			const warn = c.incomplete
+				? `<span class="badge off-warn">no Leave recorded</span>`
+				: '';
+			const empty = !c.evs.length && !c.carried && !c.part;
+			return `<div class="evday${date === today ? ' today' : ''}"><div class="evh"><b>${head}</b>${warn}<span class="muted small">${esc(info.join(' · '))}</span></div>${carried}${rows}${part}${empty ? '<div class="evrow muted small">No events</div>' : ''}</div>`;
+		})
+		.join('');
+	$('#clkEvents').innerHTML = html;
+	const sel = $('#evAddDate');
+	const keep = sel.value;
+	sel.innerHTML = p.dates
+		.map((k) => `<option value="${k}">${esc(clkDateLabel(k))}</option>`)
+		.join('');
+	sel.value = p.dates.includes(keep)
+		? keep
+		: p.dates.includes(today)
+			? today
+			: p.dates[0];
+}
+
+function evMsg(text, isError) {
+	const el = $('#evMsg');
+	el.textContent = text || '';
+	el.className = 'note' + (isError ? ' error' : '');
+}
+
+function addEvent() {
+	const date = $('#evAddDate').value;
+	const t = $('#evAddTime').value;
+	const k = $('#evAddType').value;
+	if (!date || !t) return evMsg('Pick a day and a time.', true);
+	clkCommit(
+		date,
+		(day) => (day.ev || (day.ev = [])).push({ t, k }),
+		`${evLabel(k).toLowerCase()} ${date} ${t}`,
+	);
+	evMsg(`${evLabel(k)} added.`);
+}
+
+function editEvent(ref, patch) {
+	const [date, i] = ref.split('|');
+	clkCommit(
+		date,
+		(day) => {
+			const e = day.ev && day.ev[Number(i)];
+			if (e) Object.assign(e, patch);
+		},
+		`edit event ${date}`,
+	);
+}
+
+function deleteEvent(ref) {
+	const [date, i] = ref.split('|');
+	clkCommit(
+		date,
+		(day) => day.ev && day.ev.splice(Number(i), 1),
+		`delete event ${date}`,
+	);
+}
+
+/* ---------- adding time off by hand (for past or future days) ---------- */
+function offDates(from, to) {
+	const out = [];
+	let d = new Date(from + 'T00:00');
+	const end = new Date((to || from) + 'T00:00');
+	for (let n = 0; d <= end && n < 400; n++, d = addD(d, 1)) out.push(ymd(d));
+	return out;
+}
+
+function offMsg(text, isError) {
+	const el = $('#offMsg');
+	el.textContent = text || '';
+	el.className = 'note' + (isError ? ' error' : '');
+}
+
+// No hours: the type starts at 00:00 of the first day and Leave closes it at
+// 23:59 of the last day, so the whole span counts. With hours: that many hours
+// are taken off the target of each weekday (nothing else is recorded).
+function addOff() {
+	const type = $('#offType').value;
+	const from = $('#offFrom').value;
+	const to = $('#offTo').value;
+	const hours = $('#offDur').value;
+	if (!from) return offMsg('Pick a date.', true);
+	if (to && to < from)
+		return offMsg('The end date is before the start date.', true);
+	const last = to || from;
+	if (hours !== '') {
+		const min = Math.round(Number(hours) * 60);
+		if (!(min > 0 && min <= 1440))
+			return offMsg('Enter how many hours you are away, e.g. 1.5.', true);
+		const dates = offDates(from, last).filter((k) => {
+			const w = new Date(k + 'T00:00').getDay();
+			return w !== 0 && w !== 6;
+		});
+		if (!dates.length) return offMsg('Those dates are all weekend days.', true);
+		Store.commit(
+			'clock',
+			(d) => {
+				const days = d.days || (d.days = {});
+				dates.forEach((k) => {
+					(days[k] || (days[k] = {})).off = { type, min };
+				});
+			},
+			`${OFF_TYPES[type].toLowerCase()} ${dates[0]}`,
+		);
+		offMsg(
+			`${OFF_TYPES[type]} (${formatMinutesAsHM(min)}) added for ${dates.length} day${dates.length === 1 ? '' : 's'}.`,
+		);
+	} else {
+		Store.commit(
+			'clock',
+			(d) => {
+				const days = d.days || (d.days = {});
+				const a = days[from] || (days[from] = {});
+				(a.ev || (a.ev = [])).push({ t: '00:00', k: type });
+				a.ev.sort((x, y) => toMin(x.t) - toMin(y.t));
+				const b = days[last] || (days[last] = {});
+				(b.ev || (b.ev = [])).push({ t: '23:59', k: 'e' });
+				b.ev.sort((x, y) => toMin(x.t) - toMin(y.t));
+			},
+			`${OFF_TYPES[type].toLowerCase()} ${from}${last !== from ? ' to ' + last : ''}`,
+		);
+		offMsg(
+			`${OFF_TYPES[type]} added from ${clkDateLabel(from)}${last !== from ? ' to ' + clkDateLabel(last) : ''}.`,
+		);
+	}
+	$('#offTo').value = '';
+	$('#offDur').value = '';
+}
+
+function removePartial(date) {
+	clkCommit(date, (day) => delete day.off, `remove hours off ${date}`);
+}
+
+/* ---------- chart (month / year / all time) ---------- */
+const cssVar = (name) =>
+	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// Totals for a list of buckets. Days with no work are ignored for the averages.
+function clkAgg(list) {
+	const a = { sum: 0, days: 0, bal: 0 };
+	OFF_DEFS.forEach((d) => (a[d.k] = 0));
+	list.forEach((b) => {
+		for (let d = new Date(b.s); d.getTime() < b.e; d = addD(d, 1)) {
+			const c = clkCalc(ymd(d));
+			if (c.worked > 0) {
+				a.sum += c.worked;
+				a.days++;
+				// today, not finished yet: counts as it stands, but not towards the balance
+				if (!c.live) a.bal += c.worked - c.expected;
+			}
+			OFF_DEFS.forEach((o) => (a[o.k] += c.off[o.k] || 0));
+		}
+	});
+	return a;
+}
+
+// Month shows one bar per day, so it can compare each day with its target.
+const clkDayBars = () =>
+	!!(charts.clock && charts.clock.st && charts.clock.st.range === 'month');
+
+// Bars are time worked (grey) with the time-off hours (one colour per type)
+// stacked on top. The month view compares each finished day with its target:
+// the gap up to the target in red, anything above it in green. Year and all
+// time just show the hours, because plus and minus days cancel out there.
+const clockChartCfg = {
+	range: 'month',
+	ranges: ['month', 'year', 'all'],
+	series: () => {
+		const base = [
+			{ k: 'worked', n: 'Worked', color: cssVar('--hours') || '#8b94a5' },
+		].concat(
+			OFF_DEFS.map((d) => ({
+				k: d.k,
+				n: d.short,
+				color: cssVar('--' + d.k) || '#8b94a5',
+			})),
+		);
+		return clkDayBars()
+			? base.concat([
+					{
+						k: 'missing',
+						n: 'Under target',
+						color: cssVar('--neg') || '#ff7a7a',
+					},
+					{ k: 'extra', n: 'Over target', color: cssVar('--pos') || '#6fd08c' },
+				])
+			: base;
+	},
+	data: (bs) => {
+		const bars = clkDayBars();
+		return bs.map((b) => {
+			const v = { worked: 0, missing: 0, extra: 0 };
+			OFF_DEFS.forEach((d) => (v[d.k] = 0));
+			for (let d = new Date(b.s); d.getTime() < b.e; d = addD(d, 1)) {
+				const c = clkCalc(ymd(d));
+				OFF_DEFS.forEach((o) => (v[o.k] += c.off[o.k] || 0));
+				const w = c.worked;
+				if (!(w > 0)) continue;
+				if (bars) {
+					const t = c.expected;
+					v.worked += Math.min(w, t);
+					if (!c.live) v.missing += Math.max(0, t - w);
+					v.extra += Math.max(0, w - t);
+				} else v.worked += w;
+			}
+			return { vals: v };
+		});
+	},
+	// what the bar "is" for the readout: time actually worked
+	shown: (d) => d.vals.worked + d.vals.extra,
+	first: () => {
+		const k = clkIndex().list;
+		const keys = Object.keys(S.clk.days).sort();
+		const a = k.length ? k[0].date : null;
+		const b = keys.length ? keys[0] : null;
+		const f = a && b ? (a < b ? a : b) : a || b;
+		return f ? new Date(f + 'T00:00').getTime() : null;
+	},
+	steps: MIN_STEPS,
+	emptyStep: 120,
+	axis: (v) => formatMinutesAsHM(v),
+	fmt: formatMinutesAsHM,
+	goal: () => clkSettings().dayTarget,
+	goalLabel: 'Target',
+	aria: 'Hours worked',
+	stats: (i) => {
+		const a = clkAgg(i.list);
+		const o = [['Total worked', formatMinutesAsHM(a.sum)]];
+		if (a.days) {
+			o.push(['Per worked day', formatMinutesAsHM(a.sum / a.days)]);
+			o.push(['Balance', formatSignedMinutes(a.bal)]);
+		}
+		OFF_DEFS.forEach((d) => {
+			if (a[d.k]) o.push([d.short, formatMinutesAsHM(a[d.k])]);
+		});
+		return o;
+	},
+};
+
+/* ---------- wiring ---------- */
+function clockInit() {
+	chartInit('clock', clockChartCfg);
+	const tiles = OFF_DEFS.map(
+		(d, i) =>
+			`<button class="otile${i === 0 ? ' on' : ''}" type="button" role="radio" aria-checked="${i === 0}" data-off="${d.k}" style="--oc: var(--${d.k})">${statusIconSvg(d.k, '')}<span>${esc(d.label)}</span></button>`,
+	).join('');
+	$('#offTiles').innerHTML = tiles;
+	$('#evAddType').innerHTML = evOptions('w');
+	$('#evAddTime').value = hm(new Date());
+	$('#clkUndo').addEventListener('click', clkUndo);
+	$('#offFrom').value = ymd(new Date());
+	$('#offAdd').addEventListener('click', addOff);
+	$('#evAdd').addEventListener('click', addEvent);
+	$('#v-clock').addEventListener('click', (e) => {
+		const t = e.target.closest('button');
+		if (!t) return;
+		const d = t.dataset;
+		if (d.off) {
+			$('#offType').value = d.off;
+			$$('#offTiles .otile').forEach((b) => {
+				const on = b === t;
+				b.classList.toggle('on', on);
+				b.setAttribute('aria-checked', on ? 'true' : 'false');
+			});
+		} else if (d.stamp) clkRecord(d.stamp);
+		else if (d.ev) clkRecord(d.ev);
+		else if (d.tlmode) {
+			clkTlMode = d.tlmode;
+			clkTlOff = 0;
+			renderTimeline();
+			renderEvents();
+		} else if (d.tlnav) {
+			clkTlOff = Math.min(0, clkTlOff + Number(d.tlnav));
+			renderTimeline();
+			renderEvents();
+		} else if (d.evdel && confirmArm(t, 'Delete?')) deleteEvent(d.evdel);
+		else if (d.partdel && confirmArm(t, 'Remove?')) removePartial(d.partdel);
+	});
+	$('#clkEvents').addEventListener('change', (e) => {
+		const i = e.target;
+		if (!i.dataset) return;
+		if (i.dataset.ed) {
+			if (i.value) editEvent(i.dataset.ed, { t: i.value });
+		} else if (i.dataset.et) editEvent(i.dataset.et, { k: i.value });
+	});
+}

@@ -9,7 +9,7 @@ private GitHub repo, so the same data is on every device.
 | Today     | One-screen overview: hydration glass, Discord donut, job-clock status, upcoming staff milestones                                                                 |
 | Hydration | Log drinks, charts per day / week / month / year / all time, history                                                                                             |
 | Discord   | Two pages behind one tab, switched with **Time \| Staff** at the top: Time (timer, manual entries, charts, history) and Staff (list, milestones, calendar image) |
-| Job clock | Start / lunch start / lunch end / end stamps, time off, week log, charts                                                                                         |
+| Job clock | Sensor-style Start / Lunch / Leave and away options, day and week timeline, charts, editable event list                                                          |
 | Settings  | GitHub connection, theme, hydration goal and drinks, Discord categories, clock numbers                                                                           |
 
 ## Navigation
@@ -62,31 +62,50 @@ private GitHub repo, so the same data is on every device.
 
 ### Job clock
 
-- **Stamps**: Start, Lunch start, Lunch end, End. Each stamps the current
-  time plus the configured shift: Start is now **+5 min** and End is now
-  **−5 min** by default (both configurable). Times can be edited afterwards
-  and "Undo last" removes the latest stamp.
-- **Lunch** is at least 30 minutes: ending lunch earlier than that records
-  lunch end 30 minutes after lunch start.
+The clock works like the card sensor at work. A day is a **list of events**
+(Start, Lunch, Leave and the time-off kinds) and every event is the state you
+are in from that moment until the next event.
+
+- **Buttons follow your state.** Start (shown as "Back to work" later in the
+  day), Lunch and Leave are enabled only when they make sense: Start when you
+  are not working, on lunch or away; Lunch and Leave while working. There is no
+  "lunch end" button: pressing Start on lunch ends it.
+- **Start +5 / Leave −5.** The first Start of the day records now **+5 min**
+  and Leave records now **−5 min** (both configurable in Settings). A Start
+  after lunch or after time off is exact, so it never gets the +5.
+- **Lunch is at least 30 minutes**: pressing Start earlier than that records
+  lunch start + 30 min.
+- **Away options**: Vacation, Doctor, Sick day, Business trip, Family care
+  leave, Driving, Training, Parental leave and Bereavement, each with its own
+  Font Awesome icon and colour. Tapping one sets that state straight away, from
+  any state. **Time off keeps going** over midnight and weekends until you press
+  Start (back to work) or Leave. Work and lunch do not carry into the next day.
+- **How days are counted.** Worked time is Start to Lunch/Leave/away, added up.
+  A day you are away all day counts the daily target as time off (weekdays
+  only, Saturdays and Sundays inside a span are not counted). Part-day time off,
+  for example a doctor visit between two Starts, counts the time you were away,
+  up to what is left of the daily target, and lowers that day's target. Time off
+  carried in from the day before is not counted on a day you work, because
+  pressing Start means you were back. Days with no events and no running time
+  off are ignored, so there is no holiday setup. A past day where work was
+  started but never ended counts nothing until you add the Leave (it is marked
+  "no Leave recorded").
 - **Live total**: worked time is calculated with the end shift applied, and the
-  line under the clock and the charts update in real time while you are
-  working.
-- **Time off**: nine kinds, each with its own Font Awesome icon and colour:
-  Vacation, Doctor, Sick day, Business trip, Family care leave, Public
-  holiday, Training, Parental leave and Bereavement. They all work the same way. Pick a
-  date (or a date range, optionally skipping Saturdays and Sundays) and enter
-  the hours away, or leave it empty for a whole day. A day's target is
-  reduced by the hours off, and time off shows as hours in the charts.
-- **Days with no data are ignored**: weekends, public holidays and gaps never
-  count as missing hours, so there is no holiday setup.
-- **Week log**: each day with its status icon, times (editable), and the plus
-  or minus against the daily target. The **×** at the end of a
-  row (tap twice) clears everything recorded for that day, past days included.
-- **Charts**: Week, Month, Year, All time. Week and Month colour hours grey,
-  the shortfall to the daily target red and the overtime green, with each kind
-  of time off in its own colour (the legend lists only the kinds that appear in
-  the period). Year and All time show only the grey hours plus time off, with
-  no red or green.
+  line under the buttons and the charts update while you are working.
+- **Timeline (Day / Week)**: each day is a 24-hour bar coloured by what you
+  were doing (work, lunch, each kind of time off), with the week or day total.
+- **Charts (Month / Year / All time)**: the sums. Month colours hours grey, the
+  shortfall to the daily target red and the overtime green; Year and All time
+  show the grey hours plus each kind of time off in its own colour (the legend
+  lists only the kinds that appear).
+- **Add time off by hand**: for days you were not at the sensor. Whole days are
+  stored as a time-off event at 00:00 of the first day and a Leave at 23:59 of
+  the last day. With "hours off" the target of each weekday is lowered by that
+  many hours instead (shown as "hours only" in the list).
+- **Events list (bottom of the page)**: every event of the shown day or week in
+  time order, with the time and kind editable, **×** to delete (tap twice) and an
+  **Add event** form for forgotten taps. "Undo last" removes today's latest
+  event.
 
 ### Staff (the second page of the Discord tab)
 
@@ -130,12 +149,12 @@ All data lives in the private data repo (`the-everything-site_data`), one file
 per section. The file names and repo are set in `REPO_CONFIG` at the top of
 `js/github.js`.
 
-| File                  | Contents                                                                                                                                                                                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                     |
-| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                    |
-| `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget }, days: { "YYYY-MM-DD": { s, ls, le, e, off?: { type, min? } } } }`. `s/ls/le/e` are the four stamps; `off.type` is `vacation`, `doctor`, `sick`, `trip`, `care`, `holiday`, `training`, `parental` or `bereavement`; `off.min` is the minutes away (missing = whole day) |
-| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                  |
+| File                  | Contents                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                                                  |
+| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                                                 |
+| `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget }, days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }`. `k` is `w` (start / back to work), `l` (lunch), `e` (leave) or a time-off type (`vacation`, `doctor`, `sick`, `trip`, `care`, `driving`, `training`, `parental`, `bereavement`). Older files with `s`/`ls`/`le`/`e` stamps are converted automatically. |
+| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                                               |
 
 The files are created automatically the first time something is saved.
 `staff-data.json` can be read by other tools (for example a report
@@ -208,7 +227,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=40`). After changing a file, raise the number in
+  (currently `v=41`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
