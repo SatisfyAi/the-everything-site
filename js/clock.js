@@ -4,7 +4,8 @@
 //     days:     { "YYYY-MM-DD": { s, ls, le, e } } }     // "HH:MM" strings
 //
 // A day can also be marked as time off:  days[date].off = { type, min? }
-//   type is vacation, doctor or sick (all three work the same way):
+//   type is one of the OFF_DEFS keys below (vacation, doctor, sick, trip, care,
+//   holiday, training, parental, bereavement); all work the same way:
 //   no min = the whole day off (no hours expected); with min = that many
 //   minutes are taken off the target.
 // Days with no data at all are simply ignored (weekends, gaps): they never
@@ -26,15 +27,23 @@ let clkWeekOffset = 0;
 const clkSettings = () => S.clk.settings;
 const clkDay = (k) => S.clk.days[k] || null;
 
-const OFF_TYPES = {
-	vacation: 'Vacation',
-	holiday: 'Public holiday',
-	doctor: 'Doctor',
-	sick: 'Sick day',
-};
-// Which chart series / colour a type uses (a legacy holiday counts as vacation).
-const offKey = (o) =>
-	o.type === 'doctor' || o.type === 'sick' ? o.type : 'vacation';
+// Every kind of time off, in the order shown in the picker, legend and stats.
+// k = stored type, label = full name, short = name in the chart legend.
+// Colours are the --<k> variables in style.css, icons are in HUB_ICONS (app.js).
+const OFF_DEFS = [
+	{ k: 'vacation', label: 'Vacation', short: 'Vacation' },
+	{ k: 'doctor', label: 'Doctor', short: 'Doctor' },
+	{ k: 'sick', label: 'Sick day', short: 'Sick' },
+	{ k: 'trip', label: 'Business trip', short: 'Trip' },
+	{ k: 'care', label: 'Family care leave', short: 'Family care' },
+	{ k: 'holiday', label: 'Public holiday', short: 'Holiday' },
+	{ k: 'training', label: 'Training', short: 'Training' },
+	{ k: 'parental', label: 'Parental leave', short: 'Parental' },
+	{ k: 'bereavement', label: 'Bereavement', short: 'Bereavement' },
+];
+const OFF_TYPES = {};
+OFF_DEFS.forEach((d) => (OFF_TYPES[d.k] = d.label));
+const offKey = (o) => o.type;
 const dayOff = (d) => (d && d.off && OFF_TYPES[d.off.type] ? d.off : null);
 const isFullOff = (o) => !!o && !(Number(o.min) > 0);
 const offLabel = (o) =>
@@ -241,7 +250,7 @@ function renderClockTable() {
 		`<tfoot><tr><th colspan="5">Week total</th><td class="num">${formatMinutesAsHM(sum)}</td><td class="num ${counted ? (bal >= 0 ? 'pos' : 'neg') : ''}">${counted ? formatSignedMinutes(bal) : '–'}</td></tr></tfoot>`;
 }
 
-/* ---------- time off (vacation, doctor, sick day) ---------- */
+/* ---------- time off (see OFF_DEFS) ---------- */
 function offDates(from, to, skipWeekends) {
 	const out = [];
 	let d = new Date(from + 'T00:00');
@@ -371,7 +380,8 @@ function dayOffMinutes(r) {
 
 // Totals for a list of buckets. Days with no data are ignored.
 function clkAgg(list) {
-	const a = { sum: 0, days: 0, bal: 0, doctor: 0, vacation: 0, sick: 0 };
+	const a = { sum: 0, days: 0, bal: 0 };
+	OFF_DEFS.forEach((d) => (a[d.k] = 0));
 	list.forEach((b) => {
 		for (let d = new Date(b.s); d.getTime() < b.e; d = addD(d, 1)) {
 			const r = clkDay(ymd(d));
@@ -399,7 +409,7 @@ const clkWeekView = () =>
 		['week', 'month'].includes(charts.clock.st.range)
 	);
 
-// Bars are time worked (grey) with doctor, vacation and sick hours stacked on top.
+// Bars are time worked (grey) with the time-off hours (one colour per type) stacked on top.
 // Only the week and month views compare each finished day with its target: the gap up
 // to the target in red, anything above it in green (same colours as "Vs
 // target" in the week log). Year and all time just show the hours, because
@@ -410,14 +420,13 @@ const clockChartCfg = {
 	series: () => {
 		const base = [
 			{ k: 'worked', n: 'Worked', color: cssVar('--hours') || '#8b94a5' },
-			{ k: 'doctor', n: 'Doctor', color: cssVar('--doctor') || '#4fc3f7' },
-			{
-				k: 'vacation',
-				n: 'Vacation',
-				color: cssVar('--vacation') || '#7b6cff',
-			},
-			{ k: 'sick', n: 'Sick', color: cssVar('--sick') || '#ff9f1c' },
-		];
+		].concat(
+			OFF_DEFS.map((d) => ({
+				k: d.k,
+				n: d.short,
+				color: cssVar('--' + d.k) || '#8b94a5',
+			})),
+		);
 		return clkWeekView()
 			? base.concat([
 					{
@@ -432,14 +441,8 @@ const clockChartCfg = {
 	data: (bs) => {
 		const week = clkWeekView();
 		return bs.map((b) => {
-			const v = {
-				worked: 0,
-				doctor: 0,
-				vacation: 0,
-				sick: 0,
-				missing: 0,
-				extra: 0,
-			};
+			const v = { worked: 0, missing: 0, extra: 0 };
+			OFF_DEFS.forEach((d) => (v[d.k] = 0));
 			for (let d = new Date(b.s); d.getTime() < b.e; d = addD(d, 1)) {
 				const r = clkDay(ymd(d));
 				const o = dayOff(r);
@@ -479,9 +482,9 @@ const clockChartCfg = {
 			o.push(['Per worked day', formatMinutesAsHM(a.sum / a.days)]);
 			o.push(['Balance', formatSignedMinutes(a.bal)]);
 		}
-		if (a.doctor) o.push(['Doctor', formatMinutesAsHM(a.doctor)]);
-		if (a.vacation) o.push(['Vacation', formatMinutesAsHM(a.vacation)]);
-		if (a.sick) o.push(['Sick', formatMinutesAsHM(a.sick)]);
+		OFF_DEFS.forEach((d) => {
+			if (a[d.k]) o.push([d.short, formatMinutesAsHM(a[d.k])]);
+		});
 		return o;
 	},
 };
