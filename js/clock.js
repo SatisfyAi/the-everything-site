@@ -421,7 +421,7 @@ function renderClock(force) {
 				: k === 'e'
 					? `Press to record now ${Number(clkSettings().endShift) > 0 ? '+' : '−'}${Math.abs(Number(clkSettings().endShift) || 0)} min`
 					: 'Press to record now';
-		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '-:-';
+		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '--:--';
 		el.querySelector('.sh').textContent = on ? sh : '';
 	});
 	if (
