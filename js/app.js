@@ -27,10 +27,10 @@
 	}
 })();
 
-const VIEWS = ['today', 'water', 'habits', 'discord', 'clock', 'staff', 'settings'];
+const VIEWS = ['today', 'water', 'discord', 'clock', 'staff', 'settings'];
 
 // Current data for each file (read-only; every change goes through Store.commit).
-const S = { work: null, hyd: null, clk: null, stf: null, hab: null };
+const S = { work: null, hyd: null, clk: null, stf: null };
 
 let cur = 'today';
 let lastRefresh = Date.now();
@@ -43,7 +43,6 @@ function rebuild() {
 	S.hyd = Store.get('hydration');
 	S.clk = Store.get('clock');
 	S.stf = Store.get('staff');
-	S.hab = Store.get('habits');
 }
 
 /* ---------- navigation ---------- */
@@ -59,6 +58,7 @@ function show(v) {
 	$$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === navV));
 	$('.brand').classList.toggle('on', v === 'today');
 	$$('.dseg .tab').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+	$('#fabToday').classList.remove('away');
 	$('#gear').classList.toggle('on', v === 'settings');
 	try {
 		localStorage.setItem('daybook-view', v);
@@ -135,7 +135,7 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 /* ---------- Today ---------- */
-// Job clock bar: worked (grey), doctor/vacation/sick, and against the daily target
+// Job clock bar: worked (grey), time off (a colour per type), and against the daily target
 // the missing part (red, only once the day is finished) or the extra (green).
 function clkBar(day, w) {
 	const target = Number(clkSettings().dayTarget) || 0;
@@ -167,7 +167,6 @@ function renderToday() {
 	});
 
 	renderStaffToday();
-	renderHabToday();
 
 	// hydration: the same glass as the Hydration tab, at card size
 	const { by, total } = hydTotals(todayHydEntries());
@@ -265,6 +264,30 @@ const HUB_ICONS = {
 		'0 0 512 512',
 		'M296 40c0-22.1-17.9-40-40-40s-40 17.9-40 40c0 44.1-53.3 66.1-84.5 35-15.6-15.6-40.9-15.6-56.6 0s-15.6 40.9 0 56.6c31.2 31.2 9.1 84.5-35 84.5-22.1 0-40 17.9-40 40s17.9 40 40 40c44.1 0 66.1 53.3 35 84.5-15.6 15.6-15.6 40.9 0 56.6s40.9 15.6 56.6 0c31.2-31.2 84.5-9.1 84.5 35 0 22.1 17.9 40 40 40s40-17.9 40-40c0-44.1 53.3-66.1 84.5-35 15.6 15.6 40.9 15.6 56.6 0s15.6-40.9 0-56.6c-31.2-31.2-9.1-84.5 35-84.5 22.1 0 40-17.9 40-40s-17.9-40-40-40c-44.1 0-66.1-53.3-35-84.5 15.6-15.6 15.6-40.9 0-56.6s-40.9-15.6-56.6 0C349.3 106.1 296 84.1 296 40zM160 224a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm160 32a32 32 0 1 1 0 64 32 32 0 1 1 0-64z',
 	],
+	trip: [
+		'0 0 576 512',
+		'M520 200c30.9 0 56 25.1 56 56s-25.1 56-56 56l-127.3 0-159.2 173.6c-6.1 6.6-14.6 10.4-23.6 10.4l-43.7 0c-10.9 0-18.6-10.7-15.2-21.1l54.3-162.9-99.7 0-52.8 66c-3 3.8-7.6 6-12.5 6l-19.8 0c-10.4 0-18-9.8-15.5-19.9L32 256 5 147.9C2.4 137.8 10.1 128 20.5 128l19.8 0c4.9 0 9.5 2.2 12.5 6l52.8 66 99.7 0-54.3-162.9C147.6 26.7 155.3 16 166.2 16l43.7 0c9 0 17.5 3.8 23.6 10.4L392.7 200 520 200z',
+	],
+	care: [
+		'0 0 576 512',
+		'M279.6 31C265.5 11.5 242.9 0 218.9 0 177.5 0 144 33.5 144 74.9l0 2.4c0 64.4 82 133.4 122.2 163.3 13 9.7 30.5 9.7 43.5 0 40.2-30 122.2-98.9 122.2-163.3l0-2.4c0-41.4-33.5-74.9-74.9-74.9-24 0-46.6 11.5-60.7 31L288 42.7 279.6 31zM109.3 341.5L66.7 384 32 384c-17.7 0-32 14.3-32 32l0 64c0 17.7 14.3 32 32 32l320.5 0c29 0 57.3-9.3 80.7-26.5l126.6-93.3c17.8-13.1 21.6-38.1 8.5-55.9s-38.1-21.6-55.9-8.5L392.6 416 280 416c-13.3 0-24-10.7-24-24s10.7-24 24-24l72 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-152.2 0c-33.9 0-66.5 13.5-90.5 37.5z',
+	],
+	holiday: [
+		'0 0 448 512',
+		'M64 32C64 14.3 49.7 0 32 0S0 14.3 0 32L0 480c0 17.7 14.3 32 32 32s32-14.3 32-32l0-121.6 62.7-18.8c41.9-12.6 87.1-8.7 126.2 10.9 42.7 21.4 92.5 24 137.2 7.2l37.1-13.9c12.5-4.7 20.8-16.6 20.8-30l0-247.7c0-23-24.2-38-44.8-27.7l-11.8 5.9c-44.9 22.5-97.8 22.5-142.8 0-36.4-18.2-78.3-21.8-117.2-10.1L64 54.4 64 32z',
+	],
+	training: [
+		'0 0 576 512',
+		'M48 195.8l209.2 86.1c9.8 4 20.2 6.1 30.8 6.1s21-2.1 30.8-6.1l242.4-99.8c9-3.7 14.8-12.4 14.8-22.1s-5.8-18.4-14.8-22.1L318.8 38.1C309 34.1 298.6 32 288 32s-21 2.1-30.8 6.1L14.8 137.9C5.8 141.6 0 150.3 0 160L0 456c0 13.3 10.7 24 24 24s24-10.7 24-24l0-260.2zm48 71.7L96 384c0 53 86 96 192 96s192-43 192-96l0-116.6-142.9 58.9c-15.6 6.4-32.2 9.7-49.1 9.7s-33.5-3.3-49.1-9.7L96 267.4z',
+	],
+	parental: [
+		'0 0 384 512',
+		'M120 88a72 72 0 1 1 144 0 72 72 0 1 1 -144 0zM7.7 144.5c13-17.9 38-21.8 55.9-8.8L99.8 162c26.8 19.5 59.1 30 92.2 30s65.4-10.5 92.2-30l36.2-26.4c17.9-13 42.9-9 55.9 8.8s9 42.9-8.8 55.9l-36.2 26.4c-13.6 9.9-28.1 18.2-43.3 25l0 36.3-192 0 0-36.3c-15.2-6.7-29.7-15.1-43.3-25L16.5 200.3c-17.9-13-21.8-38-8.8-55.9zM97.5 329.3l60.6 53-26 37.2 24.3 24.3c15.6 15.6 15.6 40.9 0 56.6s-40.9 15.6-56.6 0l-48-48C38 438.6 36.1 417 47.2 401.1l50.2-71.8zm128.5 53l60.6-53 50.2 71.8c11.1 15.9 9.2 37.5-4.5 51.2l-48 48c-15.6 15.6-40.9 15.6-56.6 0s-15.6-40.9 0-56.6l24.3-24.3-26-37.2z',
+	],
+	bereavement: [
+		'0 0 512 512',
+		'M496 64c13.2 0 20.7 15.1 12.8 25.6L480 128 480 304c0 79.5-64.5 144-144 144l-112 0-46.3 46.3c-10.4 10.4-26.5 12.4-39.1 4.8L41.5 440.9c-17-10.2-15-35.5 3.4-42.9L160 352C23.8 311.1 7.5 169.8 22 95.7 25.6 77.9 45.3 71.4 61.3 80.2L320 224 320 144c0-44.2 35.8-80 80-80l96 0zm-96 56a24 24 0 1 0 0 48 24 24 0 1 0 0-48zM182.5-9.6c12.4-13.7 33.3-8.9 42.5 7.1l56.4 98.3c-5.8 14.4-9.2 30.1-9.4 46.5L138.1 68c10.1-31.6 27-58.4 44.4-77.6z',
+	],
 	idle: [
 		'0 0 512 512',
 		'M277.8 8.6c-12.3-11.4-31.3-11.4-43.5 0l-224 208c-9.6 9-12.8 22.9-8 35.1S18.8 272 32 272l16 0 0 176c0 35.3 28.7 64 64 64l288 0c35.3 0 64-28.7 64-64l0-176 16 0c13.2 0 25-8.1 29.8-20.3s1.6-26.2-8-35.1l-224-208zM200 256a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zM144 432c0-44.2 35.8-80 80-80l64 0c44.2 0 80 35.8 80 80 0 8.8-7.2 16-16 16l-192 0c-8.8 0-16-7.2-16-16z',
@@ -291,6 +314,12 @@ const STATUS_COLOR = {
 	vacation: '--vacation',
 	doctor: '--doctor',
 	sick: '--sick',
+	trip: '--trip',
+	care: '--care',
+	holiday: '--holiday',
+	training: '--training',
+	parental: '--parental',
+	bereavement: '--bereavement',
 };
 
 // Which status icon a (job clock) day is in. Used by the Today card and the
@@ -329,7 +358,7 @@ function renderHubClock() {
 	const nowHM = hm(new Date());
 	let icon, color, label, time;
 	if (off && isFullOff(off) && !day.s) {
-		icon = off.type === 'doctor' || off.type === 'sick' ? off.type : 'vacation';
+		icon = off.type;
 		color = `var(--${offKey(off)})`;
 		label = offLabel(off);
 		time = 'all day';
@@ -371,7 +400,6 @@ function renderAll(forceSettings) {
 	renderBanner();
 	renderToday();
 	fillStatusIcons();
-	if (cur === 'habits') renderHabits();
 	if (cur === 'staff') renderStaff();
 	if (cur === 'water') renderWater();
 	if (cur === 'discord') renderWork();
@@ -417,6 +445,19 @@ function tick() {
 		renderAll();
 	}
 }
+
+/* ---------- floating Today button: hides while scrolling down ---------- */
+let lastY = 0;
+window.addEventListener(
+	'scroll',
+	() => {
+		const y = window.scrollY;
+		if (Math.abs(y - lastY) < 8) return;
+		$('#fabToday').classList.toggle('away', y > lastY && y > 80);
+		lastY = y;
+	},
+	{ passive: true },
+);
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
@@ -489,7 +530,6 @@ function init() {
 	workInit();
 	clockInit();
 	staffInit();
-	habitsInit();
 	settingsInit();
 
 	let start = 'today';
