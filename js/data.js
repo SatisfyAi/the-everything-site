@@ -12,7 +12,7 @@
 //       settings:   { goal, amounts: { <categoryKey>: ml } } }
 //
 //   clock-data.json      Job clock
-//     { settings: { startShift, endShift, dayTarget },
+//     { settings: { startShift, endShift, dayTarget, awayStart },
 //       days:     { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }
 //     k is the kind of event: w = start / back to work, l = lunch, e = leave,
 //     or a time-off type (vacation, doctor, sick, trip, care, driving,
@@ -51,7 +51,12 @@ const DEFAULT_TAP = {
 const DEFAULT_TAP_FALLBACK = 250;
 const HYDRATION_PRESETS = [200, 400, 500, 1000, 1500, 2000];
 
-const DEFAULT_CLOCK_SETTINGS = { startShift: 5, endShift: -5, dayTarget: 480 };
+const DEFAULT_CLOCK_SETTINGS = {
+	startShift: 5,
+	endShift: -5,
+	dayTarget: 480,
+	awayStart: '08:00',
+};
 
 const EMPTY_FILE = {
 	work: () => ({ categories: clone(DEFAULT_WORK_CATEGORIES), sessions: [] }),
@@ -91,6 +96,8 @@ function normalizeFile(name, data) {
 			if (typeof d.settings[k] !== 'number' || isNaN(d.settings[k]))
 				d.settings[k] = DEFAULT_CLOCK_SETTINGS[k];
 		});
+		if (!/^\d{1,2}:\d{2}$/.test(String(d.settings.awayStart)))
+			d.settings.awayStart = DEFAULT_CLOCK_SETTINGS.awayStart;
 		if (!d.days || typeof d.days !== 'object' || Array.isArray(d.days))
 			d.days = {};
 		migrateClock(d);
