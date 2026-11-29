@@ -80,7 +80,8 @@ private GitHub repo, so the same data is on every device.
 - **Days with no data are ignored**: weekends, public holidays and gaps never
   count as missing hours, so there is no holiday setup.
 - **Week log**: each day with its status icon, times (editable), and the plus
-  or minus against the daily target.
+  or minus against the daily target. The **×** at the end of a
+  row (tap twice) clears everything recorded for that day, past days included.
 - **Charts**: Week, Month, Year, All time. Week and Month colour hours grey,
   the shortfall to the daily target red and the overtime green, with each kind
   of time off in its own colour (the legend lists only the kinds that appear in
@@ -207,7 +208,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=39`). After changing a file, raise the number in
+  (currently `v=40`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
