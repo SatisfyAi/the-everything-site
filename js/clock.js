@@ -421,7 +421,7 @@ function renderClock(force) {
 				: k === 'e'
 					? `Press to record now ${Number(clkSettings().endShift) > 0 ? '+' : '−'}${Math.abs(Number(clkSettings().endShift) || 0)} min`
 					: 'Press to record now';
-		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '–:–';
+		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '-:-';
 		el.querySelector('.sh').textContent = on ? sh : '';
 	});
 	if (
@@ -485,7 +485,7 @@ function clkBarHtml(c) {
 				b = Math.max(a, clkNowEnd());
 			}
 			if (b <= a) return '';
-			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
+			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}-${fmtT(b)}"></i>`;
 		})
 		.join('');
 }

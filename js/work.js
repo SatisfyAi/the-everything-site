@@ -341,7 +341,7 @@ function renderWorkTimeline() {
 					const t0 = new Date(x);
 					const t1 = new Date(y);
 					const hm = (t) => pad(t.getHours()) + ':' + pad(t.getMinutes());
-					return `<i class="tlseg${isLive ? ' live' : ''}" style="left:${(x0 / 14.4).toFixed(2)}%;width:${Math.max(0.3, w / 14.4).toFixed(2)}%;background:${normHex(c.color)}" title="${esc(c.label)} ${hm(t0)}–${hm(t1)}${s.note ? ' · ' + esc(s.note) : ''}"></i>`;
+					return `<i class="tlseg${isLive ? ' live' : ''}" style="left:${(x0 / 14.4).toFixed(2)}%;width:${Math.max(0.3, w / 14.4).toFixed(2)}%;background:${normHex(c.color)}" title="${esc(c.label)} ${hm(t0)}-${hm(t1)}${s.note ? ' · ' + esc(s.note) : ''}"></i>`;
 				})
 				.join('');
 			sum +=

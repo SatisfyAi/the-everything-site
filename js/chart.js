@@ -326,9 +326,9 @@ function weekTitle(monday) {
 		monday.getMonth() === last.getMonth() &&
 		monday.getFullYear() === last.getFullYear()
 	) {
-		return `${monday.getDate()} – ${last.getDate()} ${loc(last, { month: 'long' })} ${last.getFullYear()}`;
+		return `${monday.getDate()} - ${last.getDate()} ${loc(last, { month: 'long' })} ${last.getFullYear()}`;
 	}
-	return `${loc(monday, { day: 'numeric', month: 'short' })} – ${loc(last, { day: 'numeric', month: 'short' })} ${last.getFullYear()}`;
+	return `${loc(monday, { day: 'numeric', month: 'short' })} - ${loc(last, { day: 'numeric', month: 'short' })} ${last.getFullYear()}`;
 }
 
 // Time slots for a range. `off` counts periods back from now (0 = current).
@@ -596,7 +596,11 @@ function chartDraw(id) {
 		const colorOf = {};
 		series.forEach((s) => (colorOf[s.k] = s.color));
 		const parts = d.order
-			? d.order.map((o) => ({ k: o.k, color: colorOf[o.k] || '#666666', v: o.v }))
+			? d.order.map((o) => ({
+					k: o.k,
+					color: colorOf[o.k] || '#666666',
+					v: o.v,
+				}))
 			: series.map((s) => ({ k: s.k, color: s.color, v: d.vals[s.k] || 0 }));
 		parts.forEach((s) => {
 			const v = s.v;
