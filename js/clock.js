@@ -23,6 +23,7 @@ const CLK_STEPS = [
 ];
 
 let clkWeekOffset = 0;
+let offShowOlder = false;
 
 const clkSettings = () => S.clk.settings;
 const clkDay = (k) => S.clk.days[k] || null;
@@ -243,11 +244,11 @@ function renderClockTable() {
 			'<svg ',
 			`<svg style="color:var(${STATUS_COLOR[st]});${st === 'idle' && !w ? 'opacity:.45' : ''}" `,
 		);
-		rows += `<tr class="${k === tk ? 'today' : ''}"><th scope="row"><span class="dayc">${ico}<span>${loc(d, { weekday: 'short', day: 'numeric', month: 'short' })}${badge}</span></span></th>${inp('s')}${inp('ls')}${inp('le')}${inp('e')}<td class="num">${w ? formatMinutesAsHM(w) : '–'}</td><td class="num ${w ? (w >= t ? 'pos' : 'neg') : ''}">${w ? formatSignedMinutes(w - t) : '–'}</td></tr>`;
+		rows += `<tr class="${k === tk ? 'today' : ''}"><th scope="row"><span class="dayc">${ico}<span>${loc(d, { weekday: 'short', day: 'numeric', month: 'short' })}${badge}</span></span></th>${inp('s')}${inp('ls')}${inp('le')}${inp('e')}<td class="num">${w ? formatMinutesAsHM(w) : '–'}</td><td class="num ${w ? (w >= t ? 'pos' : 'neg') : ''}">${w ? formatSignedMinutes(w - t) : '–'}</td><td class="delc">${clkDay(k) ? `<button class="x del" type="button" data-clrday="${k}" aria-label="Clear ${loc(d, { weekday: 'long', day: 'numeric', month: 'long' })}">×</button>` : ''}</td></tr>`;
 	}
 	$('#clkTable').innerHTML =
-		`<thead><tr><th>Day</th><th>Start</th><th>Lunch start</th><th>Lunch end</th><th>End</th><th class="num">Worked</th><th class="num">Vs target</th></tr></thead><tbody>${rows}</tbody>` +
-		`<tfoot><tr><th colspan="5">Week total</th><td class="num">${formatMinutesAsHM(sum)}</td><td class="num ${counted ? (bal >= 0 ? 'pos' : 'neg') : ''}">${counted ? formatSignedMinutes(bal) : '–'}</td></tr></tfoot>`;
+		`<thead><tr><th>Day</th><th>Start</th><th>Lunch start</th><th>Lunch end</th><th>End</th><th class="num">Worked</th><th class="num">Vs target</th><th class="delc"></th></tr></thead><tbody>${rows}</tbody>` +
+		`<tfoot><tr><th colspan="5">Week total</th><td class="num">${formatMinutesAsHM(sum)}</td><td class="num ${counted ? (bal >= 0 ? 'pos' : 'neg') : ''}">${counted ? formatSignedMinutes(bal) : '–'}</td><td></td></tr></tfoot>`;
 }
 
 /* ---------- time off (see OFF_DEFS) ---------- */
@@ -303,6 +304,17 @@ function addOff() {
 	$('#offDur').value = '';
 }
 
+// Removes everything recorded for one day (stamps and time off).
+function clearDay(k) {
+	Store.commit(
+		'clock',
+		(d) => {
+			if (d.days) delete d.days[k];
+		},
+		`clear job clock ${k}`,
+	);
+}
+
 function removeOff(dates) {
 	Store.commit(
 		'clock',
@@ -345,14 +357,19 @@ function renderOffList() {
 	const el = $('#offList');
 	if (!el) return;
 	const from = ymd(addD(new Date(), -30));
-	const groups = offGroups().filter((g) => g.dates[g.dates.length - 1] >= from);
+	const all = offGroups();
+	const groups = offShowOlder
+		? all
+		: all.filter((g) => g.dates[g.dates.length - 1] >= from);
+	const hidden =
+		all.length - all.filter((g) => g.dates[g.dates.length - 1] >= from).length;
 	const fmt = (k) =>
 		loc(new Date(k + 'T00:00'), {
 			weekday: 'short',
 			day: 'numeric',
 			month: 'short',
 		});
-	el.innerHTML = groups.length
+	const rows = groups.length
 		? groups
 				.map((g) => {
 					const a = g.dates[0];
@@ -363,6 +380,11 @@ function renderOffList() {
 				})
 				.join('')
 		: '<div class="empty">No time off added. Days without any data are ignored anyway, so only add days you want to see marked.</div>';
+	el.innerHTML =
+		rows +
+		(hidden > 0 || offShowOlder
+			? `<button class="btn ghost sm" type="button" id="offOlder" style="margin-top:10px">${offShowOlder ? 'Hide older entries' : `Show older entries (${hidden})`}</button>`
+			: '');
 }
 
 /* ---------- chart ---------- */
@@ -514,6 +536,16 @@ function clockInit() {
 			clkWeekOffset = Math.min(0, clkWeekOffset + Number(t.dataset.tw));
 			renderClockTable();
 		}
+	});
+	$('#offList').addEventListener('click', (e) => {
+		if (e.target.id === 'offOlder') {
+			offShowOlder = !offShowOlder;
+			renderOffList();
+		}
+	});
+	$('#clkTable').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-clrday]');
+		if (b && confirmArm(b, 'Clear?')) clearDay(b.dataset.clrday);
 	});
 	$('#clkTable').addEventListener('change', (e) => {
 		const i = e.target;
