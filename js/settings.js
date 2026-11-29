@@ -343,6 +343,7 @@ function renderSettings(force) {
 	$('#setStart').value = c.startShift;
 	$('#setEnd').value = c.endShift;
 	$('#setTarget').value = c.dayTarget / 60;
+	$('#setAway').value = c.awayStart;
 }
 
 /* ---------- wiring ---------- */
@@ -436,6 +437,20 @@ function settingsInit() {
 		'change',
 		clockSet('endShift', Math.round, (v) => `end shift ${v} min`),
 	);
+	$('#setAway').addEventListener('change', (e) => {
+		if (!/^\d{1,2}:\d{2}$/.test(e.target.value)) {
+			renderSettings(true);
+			return;
+		}
+		const v = e.target.value;
+		Store.commit(
+			'clock',
+			(d) => {
+				d.settings.awayStart = v;
+			},
+			`time off starts ${v}`,
+		);
+	});
 	$('#setTarget').addEventListener('change', (e) => {
 		const h = Number(e.target.value);
 		if (isNaN(h) || h < 0 || e.target.value === '') {
