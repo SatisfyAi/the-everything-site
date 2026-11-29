@@ -48,7 +48,8 @@ const OFF_TYPES = {};
 OFF_DEFS.forEach((d) => (OFF_TYPES[d.k] = d.label));
 const isOffKind = (k) => !!OFF_TYPES[k];
 const evLabel = (k) => EV_BASE[k] || OFF_TYPES[k] || k;
-const evColor = (k) => (k === 'w' ? '--work' : k === 'l' ? '--lunch' : '--' + k);
+const evColor = (k) =>
+	k === 'w' ? '--work' : k === 'l' ? '--lunch' : '--' + k;
 
 // Lunch lasts at least this long: ending it earlier still records start + 30.
 const LUNCH_MIN = 30;
@@ -76,7 +77,8 @@ const clkDateLabel = (k) =>
 // hours-only adjustment for a day ({ type, min }) or null
 const dayOff = (d) =>
 	d && d.off && OFF_TYPES[d.off.type] && Number(d.off.min) > 0 ? d.off : null;
-const offLabel = (o) => `${OFF_TYPES[o.type]} ${formatMinutesAsHM(Number(o.min))}`;
+const offLabel = (o) =>
+	`${OFF_TYPES[o.type]} ${formatMinutesAsHM(Number(o.min))}`;
 
 /* ---------- reading the events ---------- */
 // Sorted list of every event plus the events of each day, rebuilt whenever the
@@ -154,7 +156,8 @@ function clkSegs(date) {
 	let from = 0;
 	let carry = !!carried;
 	evs.forEach((e) => {
-		if (state && e.m > from) segs.push({ a: from, b: e.m, k: state, open: false, carry });
+		if (state && e.m > from)
+			segs.push({ a: from, b: e.m, k: state, open: false, carry });
 		state = e.k === 'e' ? null : e.k;
 		from = e.m;
 		carry = false;
@@ -167,7 +170,10 @@ function clkSegs(date) {
 function clkNowEnd() {
 	const shift = Number(clkSettings().endShift) || 0;
 	const n = new Date();
-	return Math.min(1439, Math.max(0, n.getHours() * 60 + n.getMinutes() + shift));
+	return Math.min(
+		1439,
+		Math.max(0, n.getHours() * 60 + n.getMinutes() + shift),
+	);
 }
 
 // Everything the rest of the page needs to know about one day.
@@ -203,10 +209,15 @@ function clkCalc(date) {
 	let offTotal = 0;
 	let left = Math.max(0, target - worked);
 	const awayA = toMin(clkSettings().awayStart || '08:00');
-	const nowM = date === today ? new Date().getHours() * 60 + new Date().getMinutes() : 1440;
-	if (!(weekend && !hasWork)) {
+	const nowM =
+		date === today
+			? new Date().getHours() * 60 + new Date().getMinutes()
+			: 1440;
+	{
 		segs.forEach((s) => {
 			if (!isOffKind(s.k)) return;
+			// on a weekend, only time off logged on that day counts, not carry-over
+			if (weekend && !hasWork && s.carry) return;
 			// time off carried in from yesterday is not counted on a day you work:
 			// pressing Start means you were back
 			if (hasWork && s.carry) return;
@@ -256,8 +267,10 @@ function clkPreview(k, st) {
 	const evs = clkIndex().by[today] || [];
 	let m = now.getHours() * 60 + now.getMinutes();
 	if (k === 'w') {
-		if (st.k === 'l' && st.date === today) m = Math.max(m, toMin(st.t) + LUNCH_MIN);
-		else if (!evs.some((e) => e.k === 'w')) m += Number(clkSettings().startShift) || 0;
+		if (st.k === 'l' && st.date === today)
+			m = Math.max(m, toMin(st.t) + LUNCH_MIN);
+		else if (!evs.some((e) => e.k === 'w'))
+			m += Number(clkSettings().startShift) || 0;
 	} else if (k === 'e') m += Number(clkSettings().endShift) || 0;
 	// never earlier than what is already recorded today, never past midnight
 	if (evs.length) m = Math.max(m, evs[evs.length - 1].m);
@@ -317,7 +330,9 @@ function clkUndo() {
 /* ---------- the top card: state, buttons ---------- */
 function clkSince(st) {
 	if (!st.date) return '';
-	return st.date === ymd(new Date()) ? `since ${st.t}` : `since ${clkDateLabel(st.date)} ${st.t}`;
+	return st.date === ymd(new Date())
+		? `since ${st.t}`
+		: `since ${clkDateLabel(st.date)} ${st.t}`;
 }
 
 function clockLive() {
@@ -326,8 +341,10 @@ function clockLive() {
 	const c = clkCalc(today);
 	const t = c.expected;
 	let txt;
-	if (st.k === 'w') txt = `On the clock · ${formatMinutesAsHM(c.worked)} so far`;
-	else if (st.k === 'l') txt = `On lunch · ${formatMinutesAsHM(c.worked)} so far`;
+	if (st.k === 'w')
+		txt = `On the clock · ${formatMinutesAsHM(c.worked)} so far`;
+	else if (st.k === 'l')
+		txt = `On lunch · ${formatMinutesAsHM(c.worked)} so far`;
 	else if (st.k) txt = `${OFF_TYPES[st.k]} · ${clkSince(st)}`;
 	else if (c.worked > 0 && c.evs.some((e) => e.k === 'e'))
 		txt = `Done · ${formatMinutesAsHM(c.worked)} worked (${formatSignedMinutes(c.worked - t)} vs target)`;
@@ -343,9 +360,22 @@ function clkNowHtml(st) {
 	let label = 'Not working';
 	let col = '--idle';
 	let sub = hm(new Date());
-	if (st.k === 'w') [icon, label, col, sub] = ['work', 'Working', '--work', clkSince(st)];
-	else if (st.k === 'l') [icon, label, col, sub] = ['lunch', 'Having lunch', '--lunch', clkSince(st)];
-	else if (st.k) [icon, label, col, sub] = [st.k, OFF_TYPES[st.k], '--' + st.k, clkSince(st)];
+	if (st.k === 'w')
+		[icon, label, col, sub] = ['work', 'Working', '--work', clkSince(st)];
+	else if (st.k === 'l')
+		[icon, label, col, sub] = [
+			'lunch',
+			'Having lunch',
+			'--lunch',
+			clkSince(st),
+		];
+	else if (st.k)
+		[icon, label, col, sub] = [
+			st.k,
+			OFF_TYPES[st.k],
+			'--' + st.k,
+			clkSince(st),
+		];
 	else if (c.worked > 0 && c.evs.some((e) => e.k === 'e')) {
 		const e = c.evs.filter((x) => x.k === 'e').pop();
 		[icon, label, col, sub] = ['done', 'Work done', '--done', `ended ${e.t}`];
@@ -378,8 +408,9 @@ function renderClock(force) {
 		el.className = 'stamp' + (on ? ' next' : '');
 		el.disabled = !on;
 		if (k === 'w')
-			el.querySelector('.sl').textContent =
-				firstStart ? 'Start' : 'Back to work';
+			el.querySelector('.sl').textContent = firstStart
+				? 'Start'
+				: 'Back to work';
 		const sh =
 			k === 'w'
 				? st.k === 'l'
@@ -393,7 +424,11 @@ function renderClock(force) {
 		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '–:–';
 		el.querySelector('.sh').textContent = on ? sh : '';
 	});
-	if (force || !$('#clkTiles').dataset.k || $('#clkTiles').dataset.k !== String(st.k)) {
+	if (
+		force ||
+		!$('#clkTiles').dataset.k ||
+		$('#clkTiles').dataset.k !== String(st.k)
+	) {
 		$('#clkTiles').innerHTML = clkTilesHtml(st);
 		$('#clkTiles').dataset.k = String(st.k);
 	}
@@ -401,7 +436,8 @@ function renderClock(force) {
 	clockLive();
 	chartDraw('clock');
 	renderTimeline();
-	if (force || !$('#clkEvents').contains(document.activeElement)) renderEvents();
+	if (force || !$('#clkEvents').contains(document.activeElement))
+		renderEvents();
 }
 
 // once a second while the page is open: running total and button previews
@@ -449,7 +485,7 @@ function clkBarHtml(c) {
 				b = Math.max(a, clkNowEnd());
 			}
 			if (b <= a) return '';
-			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${(((b - a) / 14.4) || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
+			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
 		})
 		.join('');
 }
@@ -469,7 +505,10 @@ function renderTimeline() {
 	const rows = p.dates
 		.map((date) => {
 			const c = clkCalc(date);
-			c.segs.filter((s) => !isOffKind(s.k)).concat(c.offSegs).forEach((s) => (kinds[s.k] = true));
+			c.segs
+				.filter((s) => !isOffKind(s.k))
+				.concat(c.offSegs)
+				.forEach((s) => (kinds[s.k] = true));
 			if (c.worked > 0) {
 				sum += c.worked;
 				if (!c.live) {
@@ -477,7 +516,10 @@ function renderTimeline() {
 					counted++;
 				}
 			}
-			const lab = loc(new Date(date + 'T00:00'), { weekday: 'short', day: 'numeric' });
+			const lab = loc(new Date(date + 'T00:00'), {
+				weekday: 'short',
+				day: 'numeric',
+			});
 			return `<div class="tlrow${date === today ? ' today' : ''}${clkTlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span><div class="tlbar">${clkBarHtml(c)}</div></div>`;
 		})
 		.join('');
@@ -492,20 +534,27 @@ function renderTimeline() {
 				`<span class="lg"><i style="background:var(${evColor(k)})"></i>${esc(evLabel(k))}</span>`,
 		)
 		.join('');
-	$('#tlSum').textContent = `${clkTlMode === 'day' ? 'Day' : 'Week'} total ${formatMinutesAsHM(sum)}${counted ? ` · ${formatSignedMinutes(bal)} vs target` : ''}`;
+	$('#tlSum').textContent =
+		`${clkTlMode === 'day' ? 'Day' : 'Week'} total ${formatMinutesAsHM(sum)}${counted ? ` · ${formatSignedMinutes(bal)} vs target` : ''}`;
 }
 
 /* ---------- the event list (editable) ---------- */
 function evOptions(sel) {
 	const kinds = ['w', 'l', 'e'].concat(OFF_DEFS.map((d) => d.k));
 	return kinds
-		.map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(evLabel(k))}</option>`)
+		.map(
+			(k) =>
+				`<option value="${k}"${k === sel ? ' selected' : ''}>${esc(evLabel(k))}</option>`,
+		)
 		.join('');
 }
 
 function evIcon(k) {
 	const ik = k === 'w' ? 'work' : k === 'l' ? 'lunch' : k === 'e' ? 'done' : k;
-	return statusIconSvg(ik, 'dico').replace('<svg ', `<svg style="color:var(${evColor(k)})" `);
+	return statusIconSvg(ik, 'dico').replace(
+		'<svg ',
+		`<svg style="color:var(${evColor(k)})" `,
+	);
 }
 
 function renderEvents() {
@@ -519,7 +568,9 @@ function renderEvents() {
 			const head = loc(d, { weekday: 'short', day: 'numeric', month: 'short' });
 			const info = [];
 			if (c.worked > 0)
-				info.push(`${formatMinutesAsHM(c.worked)} worked${c.live ? '' : ` (${formatSignedMinutes(c.worked - c.expected)})`}`);
+				info.push(
+					`${formatMinutesAsHM(c.worked)} worked${c.live ? '' : ` (${formatSignedMinutes(c.worked - c.expected)})`}`,
+				);
 			const rows = c.evs
 				.map(
 					(e) =>
@@ -545,7 +596,11 @@ function renderEvents() {
 	sel.innerHTML = p.dates
 		.map((k) => `<option value="${k}">${esc(clkDateLabel(k))}</option>`)
 		.join('');
-	sel.value = p.dates.includes(keep) ? keep : p.dates.includes(today) ? today : p.dates[0];
+	sel.value = p.dates.includes(keep)
+		? keep
+		: p.dates.includes(today)
+			? today
+			: p.dates[0];
 }
 
 function evMsg(text, isError) {
@@ -581,7 +636,11 @@ function editEvent(ref, patch) {
 
 function deleteEvent(ref) {
 	const [date, i] = ref.split('|');
-	clkCommit(date, (day) => day.ev && day.ev.splice(Number(i), 1), `delete event ${date}`);
+	clkCommit(
+		date,
+		(day) => day.ev && day.ev.splice(Number(i), 1),
+		`delete event ${date}`,
+	);
 }
 
 /* ---------- adding time off by hand (for past or future days) ---------- */
@@ -608,7 +667,8 @@ function addOff() {
 	const to = $('#offTo').value;
 	const hours = $('#offDur').value;
 	if (!from) return offMsg('Pick a date.', true);
-	if (to && to < from) return offMsg('The end date is before the start date.', true);
+	if (to && to < from)
+		return offMsg('The end date is before the start date.', true);
 	const last = to || from;
 	if (hours !== '') {
 		const min = Math.round(Number(hours) * 60);
@@ -629,7 +689,9 @@ function addOff() {
 			},
 			`${OFF_TYPES[type].toLowerCase()} ${dates[0]}`,
 		);
-		offMsg(`${OFF_TYPES[type]} (${formatMinutesAsHM(min)}) added for ${dates.length} day${dates.length === 1 ? '' : 's'}.`);
+		offMsg(
+			`${OFF_TYPES[type]} (${formatMinutesAsHM(min)}) added for ${dates.length} day${dates.length === 1 ? '' : 's'}.`,
+		);
 	} else {
 		Store.commit(
 			'clock',
@@ -644,7 +706,9 @@ function addOff() {
 			},
 			`${OFF_TYPES[type].toLowerCase()} ${from}${last !== from ? ' to ' + last : ''}`,
 		);
-		offMsg(`${OFF_TYPES[type]} added from ${clkDateLabel(from)}${last !== from ? ' to ' + clkDateLabel(last) : ''}.`);
+		offMsg(
+			`${OFF_TYPES[type]} added from ${clkDateLabel(from)}${last !== from ? ' to ' + clkDateLabel(last) : ''}.`,
+		);
 	}
 	$('#offTo').value = '';
 	$('#offDur').value = '';
@@ -700,7 +764,11 @@ const clockChartCfg = {
 		);
 		return clkDayBars()
 			? base.concat([
-					{ k: 'missing', n: 'Under target', color: cssVar('--neg') || '#ff7a7a' },
+					{
+						k: 'missing',
+						n: 'Under target',
+						color: cssVar('--neg') || '#ff7a7a',
+					},
 					{ k: 'extra', n: 'Over target', color: cssVar('--pos') || '#6fd08c' },
 				])
 			: base;

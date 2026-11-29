@@ -9,7 +9,7 @@ private GitHub repo, so the same data is on every device.
 | Today     | One-screen overview: hydration glass, Discord donut, job-clock status, upcoming staff milestones                                                                 |
 | Hydration | Log drinks, charts per day / week / month / year / all time, history                                                                                             |
 | Discord   | Two pages behind one tab, switched with **Time \| Staff** at the top: Time (timer, manual entries, charts, history) and Staff (list, milestones, calendar image) |
-| Job clock | Sensor-style Start / Lunch / Leave and away options, day and week timeline, charts, editable event list                                                                                         |
+| Job clock | Sensor-style Start / Lunch / Leave and away options, day and week timeline, charts, editable event list                                                          |
 | Settings  | GitHub connection, theme, hydration goal and drinks, Discord categories, clock numbers                                                                           |
 
 ## Navigation
@@ -43,7 +43,9 @@ private GitHub repo, so the same data is on every device.
 - **Log a drink**: choose drink, amount (ml), date and time, or tap one of the
   quick-amount buttons (the amounts are set per drink in Settings).
 - **Charts**: stacked bars per drink for Day, Week, Month, Year and All time,
-  with previous/next navigation, plus the glass view and a donut with the total litres in the middle.
+  with previous/next navigation. In Day, Week and Month a bar shows the drinks
+  in the order they were logged (water, tea, water is three pieces, not two);
+  Year and All time group by drink, plus the glass view and a donut with the total litres in the middle.
 - **History**: every entry, newest first, with edit and delete.
 - Daily goal and drinks (colour, name, one-tap amount) are in Settings.
 
@@ -55,6 +57,10 @@ private GitHub repo, so the same data is on every device.
   stop it, then the finished session is saved to GitHub.
 - **Add a session you forgot**: category, date, start, end (tick "next day"
   if it passes midnight) and a note.
+- **Timeline**: Day and Week views show when each session happened, one row
+  per day on a 24-hour bar coloured by category, with previous/next
+  navigation. Sessions that cross midnight are split between the days and the
+  running timer is drawn live.
 - **Charts**: donut per category plus stacked bars for Day, Week, Month,
   Year and All time. Donuts are drawn without lines between slices
   and do not depend on the background colour.
@@ -88,8 +94,8 @@ are in from that moment until the next event.
   for another full day, over and over until you press Start or Leave. Part-day
   time off, such as a doctor visit between two Starts, counts the time you were
   away, up to what is left of the target, and lowers that day's target. Today
-  it only counts up to the current time. Saturdays and Sundays inside a span are
-  not counted. Time off carried in from the day before is not counted on a day
+  it only counts up to the current time. On a Saturday or Sunday, time off counts only
+  when it was logged on that day; time carried over from Friday is not counted. Time off carried in from the day before is not counted on a day
   you work, because pressing Start means you were back. Days with no events and
   no running time off are ignored. A past day where work was started but never
   ended counts nothing until you add the Leave (marked "no Leave recorded").
@@ -152,12 +158,12 @@ All data lives in the private data repo (`the-everything-site_data`), one file
 per section. The file names and repo are set in `REPO_CONFIG` at the top of
 `js/github.js`.
 
-| File                  | Contents                                                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                   |
-| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                  |
+| File                  | Contents                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                                                             |
+| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                                                            |
 | `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget, awayStart }, days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }`. `k` is `w` (start / back to work), `l` (lunch), `e` (leave) or a time-off type (`vacation`, `doctor`, `sick`, `trip`, `care`, `driving`, `training`, `parental`, `bereavement`). Older files with `s`/`ls`/`le`/`e` stamps are converted automatically. |
-| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                |
+| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                                                          |
 
 The files are created automatically the first time something is saved.
 `staff-data.json` can be read by other tools (for example a report
@@ -230,7 +236,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=42`). After changing a file, raise the number in
+  (currently `v=44`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.

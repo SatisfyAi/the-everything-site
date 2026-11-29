@@ -16,7 +16,7 @@
 		<meta name="theme-color" content="#0b0e13" />
 		<link rel="manifest" href="manifest.json" />
 		<link rel="apple-touch-icon" href="hub.png" />
-		<link rel="icon" type="image/png" href="hub.png?v=42" />
+		<link rel="icon" type="image/png" href="hub.png?v=44" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
@@ -33,7 +33,7 @@
 				document.documentElement.setAttribute('data-theme', 'dark');
 			}
 		</script>
-		<link rel="stylesheet" href="style.css?v=42" />
+		<link rel="stylesheet" href="style.css?v=44" />
 	</head>
 	<body data-v="today">
 		<header class="top">
@@ -302,6 +302,38 @@
 						<div class="note" id="mwMsg" role="status"></div>
 					</details>
 				</div>
+				<div class="card" id="wrkTlCard">
+					<div class="chart-head">
+						<div class="tabs" role="group" aria-label="Timeline range">
+							<button class="tab" type="button" data-wtlmode="day">Day</button>
+							<button class="tab on" type="button" data-wtlmode="week">
+								Week
+							</button>
+						</div>
+						<div class="cnav">
+							<button
+								class="icon"
+								type="button"
+								data-wtlnav="-1"
+								aria-label="Earlier"
+							>
+								‹
+							</button>
+							<span class="ctitle" id="wtlTitle"></span>
+							<button
+								class="icon"
+								type="button"
+								data-wtlnav="1"
+								aria-label="Later"
+							>
+								›
+							</button>
+						</div>
+					</div>
+					<div class="tl" id="wrkTl"></div>
+					<div class="legend" id="wtlLegend"></div>
+					<div class="muted small" id="wtlSum" style="margin-top: 8px"></div>
+				</div>
 				<div class="card" id="chart-work"></div>
 				<div class="card">
 					<div class="chart-head">
@@ -363,14 +395,26 @@
 					<div class="chart-head">
 						<div class="tabs" role="group" aria-label="Timeline range">
 							<button class="tab" type="button" data-tlmode="day">Day</button>
-							<button class="tab on" type="button" data-tlmode="week">Week</button>
+							<button class="tab on" type="button" data-tlmode="week">
+								Week
+							</button>
 						</div>
 						<div class="cnav">
-							<button class="icon" type="button" data-tlnav="-1" aria-label="Earlier">
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="-1"
+								aria-label="Earlier"
+							>
 								‹
 							</button>
 							<span class="ctitle" id="tlTitle"></span>
-							<button class="icon" type="button" data-tlnav="1" aria-label="Later">
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="1"
+								aria-label="Later"
+							>
 								›
 							</button>
 						</div>
@@ -423,8 +467,8 @@
 						For days you were not at the sensor. Whole days are recorded as a
 						time-off event on the first day and a Leave at the end of the last
 						day, so they appear in the list below and can be edited there. With
-						"hours off" the target of each weekday is lowered by that many
-						hours instead.
+						"hours off" the target of each weekday is lowered by that many hours
+						instead.
 					</p>
 				</div>
 
@@ -436,14 +480,16 @@
 					<div id="clkEvents"></div>
 					<div class="form evadd">
 						<div class="field">
-							<label for="evAddDate">Day</label><select id="evAddDate"></select>
+							<label for="evAddDate">Day</label
+							><select id="evAddDate"></select>
 						</div>
 						<div class="field">
 							<label for="evAddTime">Time</label
 							><input id="evAddTime" type="time" />
 						</div>
 						<div class="field">
-							<label for="evAddType">Event</label><select id="evAddType"></select>
+							<label for="evAddType">Event</label
+							><select id="evAddType"></select>
 						</div>
 					</div>
 					<div class="addrow">
@@ -452,8 +498,8 @@
 					<div class="note" id="evMsg" role="status"></div>
 					<p class="muted small" style="margin: 12px 0 0">
 						Each event is the state you were in from that time until the next
-						event. Time off carries on over midnight and weekends until a
-						Start or Leave.
+						event. Time off carries on over midnight and weekends until a Start
+						or Leave.
 					</p>
 				</div>
 			</section>
@@ -751,22 +797,24 @@
 					</div>
 					<p class="muted small">
 						Start is recorded as now plus the start shift, End as now plus the
-						end shift (a negative number goes back in time). Time off counts at most the daily target per day; on days you do not work it is shown from the time off starts at.
+						end shift (a negative number goes back in time). Time off counts at
+						most the daily target per day; on days you do not work it is shown
+						from the time off starts at.
 					</p>
 				</div>
 			</section>
 		</main>
 
-		<script src="js/util.js?v=42"></script>
-		<script src="js/data.js?v=42"></script>
-		<script src="js/github.js?v=42"></script>
-		<script src="js/timer.js?v=42"></script>
-		<script src="js/chart.js?v=42"></script>
-		<script src="js/hydration.js?v=42"></script>
-		<script src="js/work.js?v=42"></script>
-		<script src="js/clock.js?v=42"></script>
-		<script src="js/staff.js?v=42"></script>
-		<script src="js/settings.js?v=42"></script>
-		<script src="js/app.js?v=42"></script>
+		<script src="js/util.js?v=44"></script>
+		<script src="js/data.js?v=44"></script>
+		<script src="js/github.js?v=44"></script>
+		<script src="js/timer.js?v=44"></script>
+		<script src="js/chart.js?v=44"></script>
+		<script src="js/hydration.js?v=44"></script>
+		<script src="js/work.js?v=44"></script>
+		<script src="js/clock.js?v=44"></script>
+		<script src="js/staff.js?v=44"></script>
+		<script src="js/settings.js?v=44"></script>
+		<script src="js/app.js?v=44"></script>
 	</body>
 </html>

@@ -10,6 +10,8 @@ let wrkMonth = null; // 'YYYY-MM' | 'all' | null (= current month)
 let wrkLimit = 30;
 let timerMsgTimer = null;
 let wrkMsgTimer = null;
+let wtlMode = 'week'; // week | day
+let wtlOff = 0; // periods back from now
 
 const workCats = () => S.work.categories;
 
@@ -220,6 +222,7 @@ function wrkMonthOptions() {
 
 function renderWork() {
 	renderTimer();
+	renderWorkTimeline();
 	setOptions(
 		$('#mwCat'),
 		workCats().map((c) => ({ value: c.key, label: c.label })),
@@ -281,6 +284,91 @@ function workLiveSession() {
 		endDate: new Date().toISOString(),
 		minutes: timerElapsedSeconds(ts) / 60,
 	};
+}
+
+/* ---------- timeline (day / week) ---------- */
+function wtlPeriod() {
+	const T = sod(new Date());
+	if (wtlMode === 'day') {
+		const d = addD(T, wtlOff);
+		return {
+			dates: [d],
+			title:
+				wtlOff === 0
+					? 'Today'
+					: loc(d, { weekday: 'long', day: 'numeric', month: 'long' }),
+		};
+	}
+	const m = mondayOf(addD(T, 7 * wtlOff));
+	return {
+		dates: [0, 1, 2, 3, 4, 5, 6].map((i) => addD(m, i)),
+		title: (wtlOff === 0 ? 'This week · ' : '') + weekTitle(m),
+	};
+}
+
+function renderWorkTimeline() {
+	const card = $('#wrkTlCard');
+	if (!card) return;
+	$$('[data-wtlmode]', card).forEach((b) =>
+		b.classList.toggle('on', b.dataset.wtlmode === wtlMode),
+	);
+	const p = wtlPeriod();
+	$('#wtlTitle').textContent = p.title;
+	$('[data-wtlnav="1"]', card).disabled = wtlOff >= 0;
+	const live = workLiveSession();
+	const ts = live ? timerGetState() : null;
+	const all = live ? S.work.sessions.concat(live) : S.work.sessions;
+	const kinds = {};
+	let sum = 0;
+	const todayKey = ymd(new Date());
+	const rows = p.dates
+		.map((d) => {
+			const from = d.getTime();
+			const to = addD(d, 1).getTime();
+			const bars = all
+				.map((s) => {
+					const a = sessionStart(s);
+					if (isNaN(a)) return '';
+					const e = Math.max(sessionEnd(s), a + 60000);
+					if (e <= from || a >= to) return '';
+					const isLive = s === live;
+					const x = Math.max(a, from);
+					const y = Math.min(e, to);
+					const x0 = (x - from) / 60000;
+					const w = (y - x) / 60000;
+					const c = workCat(s.category);
+					kinds[s.category] = true;
+					const t0 = new Date(x);
+					const t1 = new Date(y);
+					const hm = (t) => pad(t.getHours()) + ':' + pad(t.getMinutes());
+					return `<i class="tlseg${isLive ? ' live' : ''}" style="left:${(x0 / 14.4).toFixed(2)}%;width:${Math.max(0.3, w / 14.4).toFixed(2)}%;background:${normHex(c.color)}" title="${esc(c.label)} ${hm(t0)}–${hm(t1)}${s.note ? ' · ' + esc(s.note) : ''}"></i>`;
+				})
+				.join('');
+			sum +=
+				workMinutesBetween(from, to) +
+				(live ? sessionMinutesIn(live, from, to) : 0);
+			const k = ymd(d);
+			const lab = loc(d, { weekday: 'short', day: 'numeric' });
+			return `<div class="tlrow${k === todayKey ? ' today' : ''}${wtlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span><div class="tlbar">${bars}</div></div>`;
+		})
+		.join('');
+	$('#wrkTl').innerHTML =
+		rows +
+		`<div class="tlrow tlaxis"><span class="tllab"></span><div class="tlticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`;
+	$('#wtlLegend').innerHTML = workCats()
+		.concat(
+			Object.keys(kinds)
+				.filter((k) => !workCats().some((c) => c.key === k))
+				.map((k) => workCat(k)),
+		)
+		.filter((c) => kinds[c.key])
+		.map(
+			(c) =>
+				`<span class="lg"><i style="background:${normHex(c.color)}"></i>${esc(c.label)}</span>`,
+		)
+		.join('');
+	$('#wtlSum').textContent =
+		`${wtlMode === 'day' ? 'Day' : 'Week'} total ${formatMinutesAsHM(sum)}`;
 }
 
 const workChartCfg = {
@@ -369,6 +457,15 @@ function workInit() {
 	$('#v-discord').addEventListener('click', (e) => {
 		const t = e.target.closest('button');
 		if (!t) return;
+		if (t.dataset.wtlmode) {
+			wtlMode = t.dataset.wtlmode;
+			wtlOff = 0;
+			return renderWorkTimeline();
+		}
+		if (t.dataset.wtlnav) {
+			wtlOff = Math.min(0, wtlOff + Number(t.dataset.wtlnav));
+			return renderWorkTimeline();
+		}
 		if (t.dataset.cat) {
 			selCat = t.dataset.cat;
 			renderTimer();

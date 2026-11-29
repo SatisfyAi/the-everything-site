@@ -286,12 +286,28 @@ const hydChartCfg = {
 	data: (bs) =>
 		bs.map((b) => {
 			const vals = {};
+			const inB = [];
 			S.hyd.entries.forEach((e) => {
 				const t = entryTime(e);
-				if (t >= b.s && t < b.e)
+				if (t >= b.s && t < b.e) {
 					vals[e.category] = (vals[e.category] || 0) + (Number(e.amount) || 0);
+					inB.push({ t, e });
+				}
 			});
-			return { vals };
+			// In the day, week and month views a bar shows the drinks in the order
+			// they were logged (water, tea, water stays three pieces). Year and all
+			// time stay grouped by drink.
+			if (!['day', 'week', 'month'].includes(charts.water.st.range))
+				return { vals };
+			inB.sort((x, z) => x.t - z.t);
+			const order = [];
+			inB.forEach(({ e }) => {
+				const v = Number(e.amount) || 0;
+				const last = order[order.length - 1];
+				if (last && last.k === e.category) last.v += v;
+				else order.push({ k: e.category, v });
+			});
+			return { vals, order };
 		}),
 	first: () => {
 		let m = Infinity;
