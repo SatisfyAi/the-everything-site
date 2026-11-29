@@ -1761,6 +1761,7 @@ body[data-v='today'] {
 .offtiles {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-auto-rows: 1fr;
 	gap: 8px;
 }
 .otile {
@@ -1768,16 +1769,22 @@ body[data-v='today'] {
 	flex-direction: column;
 	align-items: center;
 	gap: 8px;
+	justify-content: flex-start;
 	padding: 12px 6px;
-	min-height: 76px;
+	min-height: 96px;
 	border: 1px solid var(--line);
 	border-radius: 16px;
 	background: var(--card2);
 	color: var(--muted);
 }
+.otile span {
+	text-align: center;
+	line-height: 1.2;
+}
 .otile svg {
 	width: 28px;
 	height: 28px;
+	flex: none;
 	fill: var(--oc);
 	opacity: 0.75;
 }
