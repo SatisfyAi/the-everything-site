@@ -390,7 +390,10 @@ function tick() {
 	tickN++;
 	if (ts && ts.running && tickN % 5 === 0) {
 		renderHubWork();
-		if (cur === 'discord') chartDraw('work');
+		if (cur === 'discord') {
+			chartDraw('work');
+			renderWorkTimeline();
+		}
 	}
 	if (tickN % 15 === 0) {
 		renderHubClock();
