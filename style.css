@@ -2022,3 +2022,15 @@ body[data-v='today'] {
 .evrow input.cell {
 	width: 124px;
 }
+
+.catmerge {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 10px;
+}
+.catmerge select {
+	flex: 1 1 120px;
+	min-width: 0;
+}

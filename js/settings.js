@@ -227,7 +227,7 @@ function renderCatEditor(listEl, name) {
 					if (categoryInUse(name, cat.key)) {
 						ghMsgFor(
 							listEl,
-							`"${cat.label}" has entries, so it can't be deleted. You can still rename or recolour it.`,
+							`"${cat.label}" has entries, so it can't be deleted. Rename or recolour it, or use Merge below.`,
 						);
 						return;
 					}
@@ -269,6 +269,43 @@ function renderCatEditor(listEl, name) {
 
 		listEl.appendChild(row);
 	});
+	renderCatMerge(listEl, name, cats);
+}
+
+// "Merge A into B": moves every entry of A to B, then removes A. This is how a
+// category that already has entries is retired.
+function renderCatMerge(listEl, name, cats) {
+	const id = 'merge-' + name;
+	const old = document.getElementById(id);
+	if (old) old.remove();
+	if (cats.length < 2) return;
+	const box = document.createElement('div');
+	box.id = id;
+	box.className = 'catmerge';
+	const opts = cats
+		.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`)
+		.join('');
+	box.innerHTML = `<span class="muted small">Merge</span><select class="mfrom" aria-label="Merge this category">${opts}</select><span class="muted small">into</span><select class="mto" aria-label="into this category">${opts}</select><button class="btn" type="button">Merge</button>`;
+	box.querySelector('.mto').selectedIndex = 1;
+	const btn = box.querySelector('button');
+	btn.addEventListener('click', () => {
+		const from = box.querySelector('.mfrom').value;
+		const to = box.querySelector('.mto').value;
+		if (from === to) return ghMsgFor(listEl, 'Pick two different categories.');
+		if (!confirmArm(btn, 'Sure?')) return;
+		Store.commit(
+			name,
+			(d) => {
+				(d[ITEMS_KEY[name]] || []).forEach((x) => {
+					if (x.category === from) x.category = to;
+				});
+				d.categories = d.categories.filter((c) => c.key !== from);
+				if (d.settings && d.settings.amounts) delete d.settings.amounts[from];
+			},
+			`merge category ${from} into ${to}`,
+		);
+	});
+	listEl.after(box);
 }
 
 // Small inline message under an editor list.

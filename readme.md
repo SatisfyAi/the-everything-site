@@ -144,8 +144,10 @@ are in from that moment until the next event.
 - **Hydration**: daily goal and drinks (colour, name, one-tap amount; drag to
   reorder). A drink that already has entries cannot be deleted, only renamed
   or recoloured.
-- **Discord categories**: add, rename, recolour; categories with logged time
-  cannot be deleted.
+- **Discord categories**: add, rename, recolour, reorder. A category with logged
+  time cannot be deleted; use **Merge A into B** under the list, which moves all
+  its sessions to B and removes A. (The built-in set for a brand new site is
+  Applications, Activity and LOA, Reports, Staff support, Miscellaneous.)
 - **Job clock**: start shift (minutes), end shift (minutes, negative goes back
   in time) and the daily target in hours.
 
@@ -239,7 +241,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=45`). After changing a file, raise the number in
+  (currently `v=46`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.

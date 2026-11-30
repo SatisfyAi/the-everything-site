@@ -22,11 +22,10 @@
 //     Older files with s / ls / le / e stamps are converted on load.
 
 const DEFAULT_WORK_CATEGORIES = [
-	{ key: 'Notion', label: 'Notion and Tracking', color: '#f0c808' },
-	{ key: 'Recruitment', label: 'Recruitment and Onboarding', color: '#ff5e8a' },
-	{ key: 'Admin', label: 'Admin and Communication', color: '#7b6cff' },
-	{ key: 'Staff', label: 'Staff Management', color: '#ff9f1c' },
-	{ key: 'Reporting', label: 'Reporting', color: '#3b82f6' },
+	{ key: 'Applications', label: 'Applications', color: '#ff5e8a' },
+	{ key: 'Activity', label: 'Activity and LOA', color: '#f0c808' },
+	{ key: 'Reporting', label: 'Reports', color: '#3b82f6' },
+	{ key: 'Staff', label: 'Staff support', color: '#ff9f1c' },
 	{ key: 'Misc', label: 'Miscellaneous', color: '#9aa0a6' },
 ];
 
