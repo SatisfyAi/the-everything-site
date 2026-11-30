@@ -16,7 +16,7 @@
 		<meta name="theme-color" content="#0b0e13" />
 		<link rel="manifest" href="manifest.json" />
 		<link rel="apple-touch-icon" href="hub.png" />
-		<link rel="icon" type="image/png" href="hub.png?v=44" />
+		<link rel="icon" type="image/png" href="hub.png?v=45" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
@@ -33,7 +33,7 @@
 				document.documentElement.setAttribute('data-theme', 'dark');
 			}
 		</script>
-		<link rel="stylesheet" href="style.css?v=44" />
+		<link rel="stylesheet" href="style.css?v=45" />
 	</head>
 	<body data-v="today">
 		<header class="top">
@@ -475,7 +475,25 @@
 				<div class="card" id="clkEdCard">
 					<div class="chart-head">
 						<div class="lab" style="margin: 0">Events · times are editable</div>
-						<span class="muted small" id="edTitle"></span>
+						<div class="cnav">
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="-1"
+								aria-label="Earlier"
+							>
+								‹
+							</button>
+							<span class="ctitle" id="edTitle"></span>
+							<button
+								class="icon"
+								type="button"
+								data-tlnav="1"
+								aria-label="Later"
+							>
+								›
+							</button>
+						</div>
 					</div>
 					<div id="clkEvents"></div>
 					<div class="form evadd">
@@ -805,16 +823,16 @@
 			</section>
 		</main>
 
-		<script src="js/util.js?v=44"></script>
-		<script src="js/data.js?v=44"></script>
-		<script src="js/github.js?v=44"></script>
-		<script src="js/timer.js?v=44"></script>
-		<script src="js/chart.js?v=44"></script>
-		<script src="js/hydration.js?v=44"></script>
-		<script src="js/work.js?v=44"></script>
-		<script src="js/clock.js?v=44"></script>
-		<script src="js/staff.js?v=44"></script>
-		<script src="js/settings.js?v=44"></script>
-		<script src="js/app.js?v=44"></script>
+		<script src="js/util.js?v=45"></script>
+		<script src="js/data.js?v=45"></script>
+		<script src="js/github.js?v=45"></script>
+		<script src="js/timer.js?v=45"></script>
+		<script src="js/chart.js?v=45"></script>
+		<script src="js/hydration.js?v=45"></script>
+		<script src="js/work.js?v=45"></script>
+		<script src="js/clock.js?v=45"></script>
+		<script src="js/staff.js?v=45"></script>
+		<script src="js/settings.js?v=45"></script>
+		<script src="js/app.js?v=45"></script>
 	</body>
 </html>

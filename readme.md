@@ -46,6 +46,8 @@ private GitHub repo, so the same data is on every device.
   with previous/next navigation. In Day, Week and Month a bar shows the drinks
   in the order they were logged (water, tea, water is three pieces, not two);
   Year and All time group by drink, plus the glass view and a donut with the total litres in the middle.
+- **Glass**: layers follow the order drinks were logged today (on the Hydration
+  tab and on Today).
 - **History**: every entry, newest first, with edit and delete.
 - Daily goal and drinks (colour, name, one-tap amount) are in Settings.
 
@@ -94,8 +96,8 @@ are in from that moment until the next event.
   for another full day, over and over until you press Start or Leave. Part-day
   time off, such as a doctor visit between two Starts, counts the time you were
   away, up to what is left of the target, and lowers that day's target. Today
-  it only counts up to the current time. On a Saturday or Sunday, time off counts only
-  when it was logged on that day; time carried over from Friday is not counted. Time off carried in from the day before is not counted on a day
+  it only counts up to the current time. Saturdays and Sundays count like any other day, so a
+  trip that is still running shows 8 hours on each. Time off carried in from the day before is not counted on a day
   you work, because pressing Start means you were back. Days with no events and
   no running time off are ignored. A past day where work was started but never
   ended counts nothing until you add the Leave (marked "no Leave recorded").
@@ -111,7 +113,8 @@ are in from that moment until the next event.
   stored as a time-off event at 00:00 of the first day and a Leave at 23:59 of
   the last day. With "hours off" the target of each weekday is lowered by that
   many hours instead (shown as "hours only" in the list).
-- **Events list (bottom of the page)**: every event of the shown day or week in
+- **Events list (bottom of the page)**: every event of the shown day or week
+  (use ‹ › in its header, or in the timeline card, to go back to earlier weeks) in
   time order, with the time and kind editable, **×** to delete (tap twice) and an
   **Add event** form for forgotten taps. "Undo last" removes today's latest
   event.
@@ -236,7 +239,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=44`). After changing a file, raise the number in
+  (currently `v=45`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.

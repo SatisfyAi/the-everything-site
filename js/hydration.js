@@ -197,19 +197,37 @@ function hydMonthOptions() {
 	return Array.from(months).sort().reverse();
 }
 
-function renderWater() {
-	const { by, total } = hydTotals(todayHydEntries());
-	const goal = hydGoal();
-	const den = Math.max(total, goal);
-	const H = 185;
+// Layers of today's glass, bottom to top, in the order the drinks were logged
+// (water, tea, water is three layers). Returns SVG for the 120x200 glass.
+function hydGlassLayers() {
+	const list = todayHydEntries()
+		.slice()
+		.sort((a, b) => entryTime(a) - entryTime(b));
+	const total = list.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+	const den = Math.max(total, hydGoal());
+	const runs = [];
+	list.forEach((e) => {
+		const v = Number(e.amount) || 0;
+		const last = runs[runs.length - 1];
+		if (last && last.k === e.category) last.v += v;
+		else runs.push({ k: e.category, v });
+	});
 	let y = 193;
 	let svg = '';
-	hydStackOrder(by).forEach((c) => {
-		if (!by[c.key]) return;
-		const h = (by[c.key] / den) * H;
+	runs.forEach((r) => {
+		if (r.v <= 0 || den <= 0) return;
+		const c = hydCats().find((x) => x.key === r.k);
+		const h = (r.v / den) * 185;
 		y -= h;
-		svg += `<rect x="0" y="${y.toFixed(1)}" width="120" height="${(h + 0.5).toFixed(1)}" style="fill:${normHex(c.color)}"/><line class="gmark" x1="0" x2="120" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+		svg += `<rect x="0" y="${y.toFixed(1)}" width="120" height="${(h + 0.5).toFixed(1)}" style="fill:${normHex(c ? c.color : '#666666')}"/><line class="gmark" x1="0" x2="120" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
 	});
+	return svg;
+}
+
+function renderWater() {
+	const { total } = hydTotals(todayHydEntries());
+	const goal = hydGoal();
+	const svg = hydGlassLayers();
 	$('#glassFill').innerHTML = svg;
 	$('#gTotal').textContent = formatMl(total);
 	$('#gOf').textContent =

@@ -202,8 +202,6 @@ function clkCalc(date) {
 	// a day whose work was never ended counts nothing until the Leave is added
 	if (incomplete) worked = 0;
 	const target = Number(clkSettings().dayTarget) || 0;
-	const wd = new Date(date + 'T00:00').getDay();
-	const weekend = wd === 0 || wd === 6;
 	const off = {};
 	const offSegs = []; // the part of each time-off segment that really counts
 	let offTotal = 0;
@@ -216,8 +214,6 @@ function clkCalc(date) {
 	{
 		segs.forEach((s) => {
 			if (!isOffKind(s.k)) return;
-			// on a weekend, only time off logged on that day counts, not carry-over
-			if (weekend && !hasWork && s.carry) return;
 			// time off carried in from yesterday is not counted on a day you work:
 			// pressing Start means you were back
 			if (hasWork && s.carry) return;
@@ -421,7 +417,7 @@ function renderClock(force) {
 				: k === 'e'
 					? `Press to record now ${Number(clkSettings().endShift) > 0 ? '+' : '−'}${Math.abs(Number(clkSettings().endShift) || 0)} min`
 					: 'Press to record now';
-		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '--:--';
+		el.querySelector('.sv').textContent = on ? clkPreview(k, st) : '–:–';
 		el.querySelector('.sh').textContent = on ? sh : '';
 	});
 	if (
@@ -485,7 +481,7 @@ function clkBarHtml(c) {
 				b = Math.max(a, clkNowEnd());
 			}
 			if (b <= a) return '';
-			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}-${fmtT(b)}"></i>`;
+			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
 		})
 		.join('');
 }
@@ -497,7 +493,7 @@ function renderTimeline() {
 		b.classList.toggle('on', b.dataset.tlmode === clkTlMode),
 	);
 	$('#tlTitle').textContent = p.title;
-	$('[data-tlnav="1"]').disabled = clkTlOff >= 0;
+	$$('#v-clock [data-tlnav="1"]').forEach((b) => (b.disabled = clkTlOff >= 0));
 	const kinds = {};
 	let sum = 0;
 	let bal = 0;

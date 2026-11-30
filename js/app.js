@@ -145,17 +145,9 @@ function renderToday() {
 	renderStaffToday();
 
 	// hydration: the same glass as the Hydration tab, at card size
-	const { by, total } = hydTotals(todayHydEntries());
+	const { total } = hydTotals(todayHydEntries());
 	const goal = hydGoal();
-	const den = Math.max(total, goal);
-	let gy = 193;
-	let gsvg = '';
-	hydStackOrder(by).forEach((c) => {
-		if (!by[c.key]) return;
-		const h = (by[c.key] / den) * 185;
-		gy -= h;
-		gsvg += `<rect x="0" y="${gy.toFixed(1)}" width="120" height="${(h + 0.5).toFixed(1)}" style="fill:${normHex(c.color)}"/><line class="gmark" x1="0" x2="120" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}"/>`;
-	});
+	const gsvg = hydGlassLayers();
 	$('#hubWater').innerHTML =
 		`<span class="p-title">Hydration</span>` +
 		`<div class="hubviz"><svg viewBox="0 0 120 200" role="img" aria-label="Glass showing today's intake against the goal"><defs><clipPath id="hgclip"><path d="M18 8H102L93 186Q92 193 85 193H35Q28 193 27 186Z"/></clipPath></defs><g clip-path="url(#hgclip)"><rect x="0" y="0" width="120" height="200" class="glassbg"/>${gsvg}</g><path class="glassline" d="M18 8H102L93 186Q92 193 85 193H35Q28 193 27 186Z"/></svg></div>` +
