@@ -241,10 +241,14 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=46`). After changing a file, raise the number in
+  (currently `v=47`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
+- **Nav icons**: the Discord tab uses the Font Awesome Free Discord logo
+  (inline in `index.html`, licence comment kept). The three nav icons use the
+  Discord brand colours: blurple `#5865F2` (Discord), green `#57F287`
+  (Hydration), red `#ED4245` (Job clock); see `#nav` rules in `style.css`.
 - **Icons**: the Today and Job clock status icons are Font Awesome Free
   (CC BY 4.0 for icons); keep the licence comment above `HUB_ICONS` in
   `js/app.js`.

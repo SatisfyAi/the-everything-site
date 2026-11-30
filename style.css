@@ -221,14 +221,20 @@ code {
 	background: var(--card2);
 	color: var(--text);
 }
-.n-water.on svg {
-	color: var(--water);
+/* Navigation icons use the Discord brand colours (always, not just when open) */
+.n-water svg {
+	color: #57f287; /* Discord green */
 }
-.n-discord.on svg {
-	color: var(--discord);
+.n-discord svg {
+	color: #5865f2; /* Discord blurple */
 }
-.n-clock.on svg {
-	color: var(--clock);
+.n-clock svg {
+	color: #ed4245; /* Discord red */
+}
+#nav a svg.fa {
+	fill: currentColor;
+	stroke: none;
+	width: 22px;
 }
 .n-staff.on svg {
 	color: var(--staff);
