@@ -234,6 +234,8 @@ code {
 #nav a svg.fa {
 	fill: currentColor;
 	stroke: none;
+}
+.n-discord svg.fa {
 	width: 22px;
 }
 .n-staff.on svg {

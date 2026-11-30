@@ -241,11 +241,11 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=47`). After changing a file, raise the number in
+  (currently `v=48`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
-- **Nav icons**: the Discord tab uses the Font Awesome Free Discord logo
+- **Nav icons**: the Hydration (droplet), Discord (logo) and Job clock (suitcase) tabs use Font Awesome Free icons
   (inline in `index.html`, licence comment kept). The three nav icons use the
   Discord brand colours: blurple `#5865F2` (Discord), green `#57F287`
   (Hydration), red `#ED4245` (Job clock); see `#nav` rules in `style.css`.
