@@ -21,11 +21,8 @@
 	--vacation: #8e3bed;
 	--sick: #bfa330;
 	--trip: #3beded;
-	--driving: #d0ed3b;
-	--care: #ed82ed;
+	--private: #ed82ed;
 	--training: #396abf;
-	--parental: #826334;
-	--bereavement: #82302e;
 	--work: #ea8732;
 	--lunch: #c73c81;
 	--idle: #8c95a5;
@@ -59,11 +56,8 @@
 	--vacation: #19109e;
 	--sick: #9e9010;
 	--trip: #26bdae;
-	--driving: #76e317;
-	--care: #ac17e3;
+	--private: #ac17e3;
 	--training: #2262e3;
-	--parental: #6b4f2b;
-	--bereavement: #6b2b42;
 	--work: #d9731a;
 	--lunch: #e366a5;
 	--idle: #6b7280;
@@ -96,11 +90,8 @@
 		--vacation: #19109e;
 		--sick: #9e9010;
 		--trip: #26bdae;
-		--driving: #76e317;
-		--care: #ac17e3;
+		--private: #ac17e3;
 		--training: #2262e3;
-		--parental: #6b4f2b;
-		--bereavement: #6b2b42;
 		--work: #d9731a;
 		--lunch: #e366a5;
 		--idle: #6b7280;
@@ -1303,17 +1294,13 @@ input.cell {
 	border-color: var(--doctor);
 	color: var(--doctor);
 }
+.badge.off-private {
+	border-color: var(--private);
+	color: var(--private);
+}
 .badge.off-trip {
 	border-color: var(--trip);
 	color: var(--trip);
-}
-.badge.off-care {
-	border-color: var(--care);
-	color: var(--care);
-}
-.badge.off-driving {
-	border-color: var(--driving);
-	color: var(--driving);
 }
 .badge.off-warn {
 	border-color: var(--neg);
@@ -1322,14 +1309,6 @@ input.cell {
 .badge.off-training {
 	border-color: var(--training);
 	color: var(--training);
-}
-.badge.off-parental {
-	border-color: var(--parental);
-	color: var(--parental);
-}
-.badge.off-bereavement {
-	border-color: var(--bereavement);
-	color: var(--bereavement);
 }
 .offrow {
 	display: flex;
@@ -1949,22 +1928,50 @@ body[data-v='today'] {
 	height: 22px;
 	border-radius: 7px;
 	background-color: var(--card2);
-	background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px);
-	background-size: 25% 100%;
+	background-repeat: no-repeat;
 	overflow: hidden;
+}
+/* hour marks (6/12/18) as short notches on top: never a line across a block */
+.tlbar::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto 0;
+	height: 4px;
+	pointer-events: none;
+	background-image: linear-gradient(90deg, var(--muted) 1px, transparent 1px);
+	background-size: 25% 100%;
+	background-position: -1px 0;
+	opacity: 0.35;
 }
 .tlrow.big .tlbar {
 	height: 40px;
 }
-.tlseg {
+.tlhit {
 	position: absolute;
 	top: 0;
 	bottom: 0;
 	display: block;
-	opacity: 0.92;
 }
-.tlseg.live {
-	opacity: 0.6;
+.tlnow {
+	position: absolute;
+	top: 3px;
+	bottom: 3px;
+	width: 3px;
+	margin-left: -3px;
+	border-radius: 2px;
+	background: var(--text);
+	animation: tlpulse 1.6s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes tlpulse {
+	50% {
+		opacity: 0.25;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.tlnow {
+		animation: none;
+	}
 }
 .tlticks {
 	display: flex;

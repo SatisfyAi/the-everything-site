@@ -124,3 +124,29 @@ function upsertItem(d, listKey, item) {
 function removeItem(d, listKey, id) {
 	d[listKey] = (d[listKey] || []).filter((x) => x.id !== id);
 }
+
+// A timeline bar for one day (0-24 h). `pieces` = [{ a, b, color, title, live }]
+// with a/b in minutes. The colours are painted as hard-edged gradient layers on
+// ONE element, so neighbouring pieces meet exactly (no hairline gaps, whatever
+// the width or zoom) and the bar scales with its container. Transparent hover
+// areas on top carry the tooltips; a live piece gets a pulsing marker at its end.
+function tlBar(pieces) {
+	const pc = (m) => (Math.max(0, Math.min(1440, m)) / 14.4).toFixed(3) + '%';
+	const list = pieces
+		.filter((p) => p.b > p.a)
+		.sort((x, y) => x.a - y.a)
+		.map((p) => ({ ...p, b: Math.max(p.b, p.a + 2) })); // keep tiny ones visible
+	const layers = list
+		.map(
+			(p) =>
+				`linear-gradient(90deg,transparent ${pc(p.a)},${p.color} ${pc(p.a)},${p.color} ${pc(p.b)},transparent ${pc(p.b)})`,
+		)
+		.join(',');
+	const hits = list
+		.map(
+			(p) =>
+				`<i class="tlhit" style="left:${pc(p.a)};width:${(((Math.min(1440, p.b) - p.a) / 1440) * 100).toFixed(3)}%" title="${esc(p.title || '')}"></i>${p.live ? `<i class="tlnow" style="left:${pc(p.b)}"></i>` : ''}`,
+		)
+		.join('');
+	return `<div class="tlbar" style="${layers ? 'background-image:' + layers.replace(/"/g, '&quot;') : ''}">${hits}</div>`;
+}

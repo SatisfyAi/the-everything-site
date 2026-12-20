@@ -325,31 +325,32 @@ function renderWorkTimeline() {
 		.map((d) => {
 			const from = d.getTime();
 			const to = addD(d, 1).getTime();
-			const bars = all
-				.map((s) => {
-					const a = sessionStart(s);
-					if (isNaN(a)) return '';
-					const e = Math.max(sessionEnd(s), a + 60000);
-					if (e <= from || a >= to) return '';
-					const isLive = s === live;
-					const x = Math.max(a, from);
-					const y = Math.min(e, to);
-					const x0 = (x - from) / 60000;
-					const w = (y - x) / 60000;
-					const c = workCat(s.category);
-					kinds[s.category] = true;
-					const t0 = new Date(x);
-					const t1 = new Date(y);
-					const hm = (t) => pad(t.getHours()) + ':' + pad(t.getMinutes());
-					return `<i class="tlseg${isLive ? ' live' : ''}" style="left:${(x0 / 14.4).toFixed(2)}%;width:${Math.max(0.3, w / 14.4).toFixed(2)}%;background:${normHex(c.color)}" title="${esc(c.label)} ${hm(t0)}-${hm(t1)}${s.note ? ' · ' + esc(s.note) : ''}"></i>`;
-				})
-				.join('');
+			const pieces = [];
+			all.forEach((s) => {
+				const a = sessionStart(s);
+				if (isNaN(a)) return;
+				const e = Math.max(sessionEnd(s), a + 60000);
+				if (e <= from || a >= to) return;
+				const x = Math.max(a, from);
+				const y = Math.min(e, to);
+				const c = workCat(s.category);
+				kinds[s.category] = true;
+				const hm = (t) => pad(t.getHours()) + ':' + pad(t.getMinutes());
+				pieces.push({
+					a: (x - from) / 60000,
+					b: (y - from) / 60000,
+					color: normHex(c.color),
+					live: s === live,
+					title: `${c.label} ${hm(new Date(x))}–${hm(new Date(y))}${s.note ? ' · ' + s.note : ''}`,
+				});
+			});
+			const bars = tlBar(pieces);
 			sum +=
 				workMinutesBetween(from, to) +
 				(live ? sessionMinutesIn(live, from, to) : 0);
 			const k = ymd(d);
 			const lab = loc(d, { weekday: 'short', day: 'numeric' });
-			return `<div class="tlrow${k === todayKey ? ' today' : ''}${wtlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span><div class="tlbar">${bars}</div></div>`;
+			return `<div class="tlrow${k === todayKey ? ' today' : ''}${wtlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span>${bars}</div>`;
 		})
 		.join('');
 	$('#wrkTl').innerHTML =

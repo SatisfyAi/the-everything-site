@@ -15,8 +15,8 @@
 //     { settings: { startShift, endShift, dayTarget, awayStart },
 //       days:     { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }
 //     k is the kind of event: w = start / back to work, l = lunch, e = leave,
-//     or a time-off type (vacation, doctor, sick, trip, care, driving,
-//     training, parental, bereavement). The state set by an event lasts until
+//     or a time-off type (trip, private, training, doctor, vacation,
+//     sick). The state set by an event lasts until
 //     the next event (time off carries over midnight and weekends; work and
 //     lunch do not). `off` (hours only) is a partial-day adjustment.
 //     Older files with s / ls / le / e stamps are converted on load.
@@ -123,6 +123,16 @@ function categoryKeyFromLabel(label, existingKeys) {
 // Older job-clock files stored four stamps per day (s, ls, le, e) and whole-day
 // time off as days[date].off = { type }. Both become events. Runs on every load
 // and does nothing once a file is converted.
+// Time-off types that no longer exist, and what they became (the terminal at work
+// has Business trip, Private, Training, Doctor, Vacation and Sick only).
+const CLK_RENAMED = {
+	holiday: 'vacation',
+	driving: 'trip',
+	care: 'private',
+	parental: 'private',
+	bereavement: 'private',
+};
+
 function migrateClock(d) {
 	const LEGACY = ['s', 'ls', 'le', 'e'];
 	const keys = Object.keys(d.days).sort();
@@ -135,11 +145,16 @@ function migrateClock(d) {
 		}
 		if (day.off) {
 			if (day.off.type === 'holiday') day.off.type = 'vacation';
+			if (CLK_RENAMED[day.off.type]) day.off.type = CLK_RENAMED[day.off.type];
 			if (!(Number(day.off.min) > 0)) {
 				fullOff.push([k, day.off.type]);
 				delete day.off;
 			}
 		}
+		if (Array.isArray(day.ev))
+			day.ev.forEach((e) => {
+				if (e && CLK_RENAMED[e.k]) e.k = CLK_RENAMED[e.k];
+			});
 		if (LEGACY.some((f) => day[f])) {
 			const ev = Array.isArray(day.ev) ? day.ev : [];
 			if (day.s) ev.push({ t: day.s, k: 'w' });

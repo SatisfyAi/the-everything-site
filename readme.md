@@ -83,11 +83,15 @@ are in from that moment until the next event.
   after lunch or after time off is exact, so it never gets the +5.
 - **Lunch is at least 30 minutes**: pressing Start earlier than that records
   lunch start + 30 min.
-- **Away options**: Vacation, Doctor, Sick day, Business trip, Family care
-  leave, Driving, Training, Parental leave and Bereavement, each with its own
-  Font Awesome icon and colour. Tapping one sets that state straight away, from
-  any state. **Time off keeps going** over midnight and weekends until you press
-  Start (back to work) or Leave. Work and lunch do not carry into the next day.
+- **Away options**: the same six as the terminal at work, in the same order
+  (keys 4-9): Business trip (Služební cesta), Private (Soukromě), Training
+  (Školení), Doctor (K lékaři), Vacation (Dovolená) and Sick day (Nemoc), each
+  with its own Font Awesome icon and colour. Tapping one sets that state
+  straight away, from any state. **Time off keeps going** over midnight and
+  weekends until you press Start (back to work) or Leave. Work and lunch do
+  not carry into the next day. Older entries are converted on load: Driving
+  became Business trip; Family care, Parental leave and Bereavement became
+  Private.
 - **How days are counted.** Worked time is Start to Lunch/Leave/away, added up.
   Everything except Work and Lunch is **capped at the daily target (8 h) per
   day**, like the sensor. A trip pressed at 10:00 after working since 08:05
@@ -163,12 +167,12 @@ All data lives in the private data repo (`the-everything-site_data`), one file
 per section. The file names and repo are set in `REPO_CONFIG` at the top of
 `js/github.js`.
 
-| File                  | Contents                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                                                             |
-| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                                                            |
-| `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget, awayStart }, days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }`. `k` is `w` (start / back to work), `l` (lunch), `e` (leave) or a time-off type (`vacation`, `doctor`, `sick`, `trip`, `care`, `driving`, `training`, `parental`, `bereavement`). Older files with `s`/`ls`/`le`/`e` stamps are converted automatically. |
-| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                                                          |
+| File                  | Contents                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                          |
+| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                         |
+| `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget, awayStart }, days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }`. `k` is `w` (start / back to work), `l` (lunch), `e` (leave) or a time-off type (`trip`, `private`, `training`, `doctor`, `vacation`, `sick`). Older files with `s`/`ls`/`le`/`e` stamps are converted automatically. |
+| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                       |
 
 The files are created automatically the first time something is saved.
 `staff-data.json` can be read by other tools (for example a report
@@ -241,7 +245,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=48`). After changing a file, raise the number in
+  (currently `v=49`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
@@ -252,3 +256,13 @@ your repo is named differently).
 - **Icons**: the Today and Job clock status icons are Font Awesome Free
   (CC BY 4.0 for icons); keep the licence comment above `HUB_ICONS` in
   `js/app.js`.
+
+## Timeline bars
+
+Each day is drawn as one bar: the coloured pieces are hard-edged gradient
+layers on a single element (`tlBar()` in `js/util.js`), so neighbouring pieces
+meet exactly with no hairline gaps and the bar scales with its container at any
+zoom. The 6/12/18 h marks are small notches on top, not lines through the
+colour. A piece nobody has ended yet (work, or a lunch you have not ended)
+stops at the current time, grows every minute and has a pulsing marker at its
+end. Used by both the Job clock and the Discord timeline.

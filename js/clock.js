@@ -6,7 +6,7 @@
 // A day is a list of events, like tapping a card on the sensor at work. The
 // kind k of an event is
 //   w  start / back to work       l  lunch        e  leave
-//   or a time-off type (vacation, doctor, sick, trip, care, driving, ...).
+//   or a time-off type (trip, private, training, doctor, vacation, sick).
 // Every event sets the state you are in, and the state lasts until the next
 // event. Time off therefore carries over midnight, weekends and holidays until
 // you press Start (or Leave). Work and lunch never carry into the next day.
@@ -33,16 +33,15 @@ const EV_BASE = { w: 'Work', l: 'Lunch', e: 'Leave' };
 // Every kind of time off, in the order shown in the picker, legend and stats.
 // k = stored kind, label = full name, short = name in the chart legend.
 // Colours are the --<k> variables in style.css, icons are in HUB_ICONS (app.js).
+// The same six options, in the same order, as keys 4-9 on the terminal at work
+// (Czech: Služební cesta, Soukromě, Školení, K lékaři, Dovolená, Nemoc).
 const OFF_DEFS = [
-	{ k: 'vacation', label: 'Vacation', short: 'Vacation' },
-	{ k: 'doctor', label: 'Doctor', short: 'Doctor' },
-	{ k: 'sick', label: 'Sick day', short: 'Sick' },
 	{ k: 'trip', label: 'Business trip', short: 'Trip' },
-	{ k: 'care', label: 'Family care leave', short: 'Family care' },
-	{ k: 'driving', label: 'Driving', short: 'Driving' },
+	{ k: 'private', label: 'Private', short: 'Private' },
 	{ k: 'training', label: 'Training', short: 'Training' },
-	{ k: 'parental', label: 'Parental leave', short: 'Parental' },
-	{ k: 'bereavement', label: 'Bereavement', short: 'Bereavement' },
+	{ k: 'doctor', label: 'Doctor', short: 'Doctor' },
+	{ k: 'vacation', label: 'Vacation', short: 'Vacation' },
+	{ k: 'sick', label: 'Sick day', short: 'Sick' },
 ];
 const OFF_TYPES = {};
 OFF_DEFS.forEach((d) => (OFF_TYPES[d.k] = d.label));
@@ -437,8 +436,20 @@ function renderClock(force) {
 }
 
 // once a second while the page is open: running total and button previews
+let clkTlMinute = '';
 function clockTick() {
 	clockLive();
+	// the timeline grows with the clock: redraw it when the minute changes
+	const mk =
+		ymd(new Date()) +
+		' ' +
+		new Date().getHours() +
+		':' +
+		new Date().getMinutes();
+	if (clkTlOff === 0 && mk !== clkTlMinute) {
+		clkTlMinute = mk;
+		renderTimeline();
+	}
 	const st = clkState();
 	const av = clkAvail(st);
 	$$('#stamps .stamp').forEach((el) => {
@@ -467,23 +478,38 @@ function clkPeriod() {
 	};
 }
 
+// One bar = the pieces of a day as {a, b, color, title, live}; see tlBar().
 function clkBarHtml(c) {
 	const today = ymd(new Date());
-	return c.segs
+	const n = new Date();
+	const nowM = n.getHours() * 60 + n.getMinutes();
+	const pieces = [];
+	c.segs
 		.filter((s) => !isOffKind(s.k))
-		.concat(c.offSegs)
-		.map((s) => {
+		.forEach((s) => {
 			let a = s.a;
 			let b = Math.min(s.b, 1440);
-			const run = s.k === 'w' && s.open;
-			if (run) {
-				if (c.date !== today) return ''; // never ended: shown in the list below
-				b = Math.max(a, clkNowEnd());
+			// A piece nobody has ended yet runs up to now and grows with the clock.
+			// On a past day it was never ended, so it is only shown in the list.
+			if (s.open) {
+				if (c.date !== today) return;
+				b = s.k === 'w' ? Math.max(a, clkNowEnd()) : Math.max(a, nowM);
 			}
-			if (b <= a) return '';
-			return `<i class="tlseg${run ? ' live' : ''}" style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4 || 0).toFixed(2)}%;background:var(${evColor(s.k)})" title="${esc(evLabel(s.k))} ${fmtT(a)}–${fmtT(b)}"></i>`;
-		})
-		.join('');
+			if (b <= a) return;
+			pieces.push({ a, b, k: s.k, live: !!s.open });
+		});
+	c.offSegs.forEach((s) =>
+		pieces.push({ a: s.a, b: s.b, k: s.k, live: false }),
+	);
+	return tlBar(
+		pieces.map((s) => ({
+			a: s.a,
+			b: s.b,
+			color: `var(${evColor(s.k)})`,
+			live: s.live,
+			title: `${evLabel(s.k)} ${fmtT(s.a)}–${fmtT(s.b)}`,
+		})),
+	);
 }
 
 function renderTimeline() {
@@ -516,7 +542,7 @@ function renderTimeline() {
 				weekday: 'short',
 				day: 'numeric',
 			});
-			return `<div class="tlrow${date === today ? ' today' : ''}${clkTlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span><div class="tlbar">${clkBarHtml(c)}</div></div>`;
+			return `<div class="tlrow${date === today ? ' today' : ''}${clkTlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span>${clkBarHtml(c)}</div>`;
 		})
 		.join('');
 	$('#clkTl').innerHTML =
