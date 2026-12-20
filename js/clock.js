@@ -540,10 +540,7 @@ function clkBarHtml(c) {
 		clkPieces(c).map((s) => ({
 			a: s.a,
 			b: s.b,
-			color:
-				s.k === 'under'
-					? 'color-mix(in srgb, var(--neg) 60%, transparent)'
-					: clkPieceColor(s.k),
+			color: clkPieceColor(s.k),
 			live: s.live,
 			title:
 				s.k === 'under'
@@ -869,8 +866,8 @@ const clockChartCfg = {
 	emptyStep: 120,
 	axis: (v) => formatMinutesAsHM(v),
 	fmt: formatMinutesAsHM,
-	goal: () => clkSettings().dayTarget,
-	goalLabel: 'Target',
+	// no target line: the red/green parts and the totals above the bars say it
+	goal: () => 0,
 	aria: 'Hours worked',
 	stats: (i) => {
 		const a = clkAgg(i.list);

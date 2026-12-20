@@ -245,7 +245,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=50`). After changing a file, raise the number in
+  (currently `v=51`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
@@ -273,7 +273,8 @@ end. Used by both the Job clock and the Discord timeline.
   Red and green are reserved: in the timeline, work beyond what the day needs
   (target less time off) turns **green**, and a finished day that fell short
   gets the missing time added after its last piece in **red**; the month graph
-  uses the same two colours. No other category is red or green (Lunch orange,
+  uses exactly the same two colours (`--pos` / `--neg`). The chart has no
+  "Target" line any more, so it cannot collide with the totals above the bars. No other category is red or green (Lunch orange,
   Sick yellow, Business trip cyan, Doctor light blue, Training dark blue,
   Vacation purple, Private pink). Palette checked with CIEDE2000 for both
   themes.
