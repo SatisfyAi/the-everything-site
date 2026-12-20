@@ -853,7 +853,11 @@ const clockChartCfg = {
 	// what the bar "is" for the readout: time actually worked
 	shown: (d) => d.vals.worked + d.vals.extra,
 	// hours:minutes worked, printed above every bar
-	barLabel: (d, v) => (v > 0 ? Math.floor(v / 60) + ':' + pad(v % 60) : ''),
+	// (time worked; on a day with no work, the time off instead)
+	barLabel: (d, v) => {
+		if (!(v > 0)) v = OFF_DEFS.reduce((a, o) => a + (d.vals[o.k] || 0), 0);
+		return v > 0 ? Math.floor(v / 60) + ':' + pad(v % 60) : '';
+	},
 	first: () => {
 		const k = clkIndex().list;
 		const keys = Object.keys(S.clk.days).sort();
