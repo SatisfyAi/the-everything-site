@@ -48,7 +48,7 @@ OFF_DEFS.forEach((d) => (OFF_TYPES[d.k] = d.label));
 const isOffKind = (k) => !!OFF_TYPES[k];
 const evLabel = (k) => EV_BASE[k] || OFF_TYPES[k] || k;
 const evColor = (k) =>
-	k === 'w' ? '--work' : k === 'l' ? '--lunch' : '--' + k;
+	k === 'w' ? '--hours' : k === 'l' ? '--lunch' : '--' + k;
 
 // Lunch lasts at least this long: ending it earlier still records start + 30.
 const LUNCH_MIN = 30;
@@ -478,12 +478,15 @@ function clkPeriod() {
 	};
 }
 
-// One bar = the pieces of a day as {a, b, color, title, live}; see tlBar().
-function clkBarHtml(c) {
+// The coloured pieces of one day's bar. Work is grey. Time worked beyond what the
+// day needs (the target less time off) turns green, and on a finished day that
+// fell short the missing time is added after the last piece in red.
+function clkPieces(c) {
 	const today = ymd(new Date());
 	const n = new Date();
 	const nowM = n.getHours() * 60 + n.getMinutes();
 	const pieces = [];
+	const works = [];
 	c.segs
 		.filter((s) => !isOffKind(s.k))
 		.forEach((s) => {
@@ -496,18 +499,56 @@ function clkBarHtml(c) {
 				b = s.k === 'w' ? Math.max(a, clkNowEnd()) : Math.max(a, nowM);
 			}
 			if (b <= a) return;
-			pieces.push({ a, b, k: s.k, live: !!s.open });
+			if (s.k === 'w') works.push({ a, b, live: !!s.open });
+			else pieces.push({ a, b, k: s.k, live: !!s.open });
 		});
+	// work, split where the running total passes what the day needs
+	let done = 0;
+	works.forEach((w) => {
+		const room = Math.max(0, c.expected - done);
+		const len = w.b - w.a;
+		if (len <= room) pieces.push({ a: w.a, b: w.b, k: 'w', live: w.live });
+		else {
+			const cut = w.a + room;
+			if (room > 0) pieces.push({ a: w.a, b: cut, k: 'w', live: false });
+			pieces.push({ a: cut, b: w.b, k: 'over', live: w.live });
+		}
+		done += len;
+	});
 	c.offSegs.forEach((s) =>
 		pieces.push({ a: s.a, b: s.b, k: s.k, live: false }),
 	);
+	if (!c.live && !c.incomplete && c.worked > 0 && c.worked < c.expected) {
+		const end = pieces.reduce((m, p) => Math.max(m, p.b), 0);
+		const b = Math.min(1440, end + (c.expected - c.worked));
+		if (b > end) pieces.push({ a: end, b, k: 'under', live: false });
+	}
+	return pieces;
+}
+
+const CLK_EXTRA = {
+	over: { label: 'Over target', color: '--pos' },
+	under: { label: 'Under target', color: '--neg' },
+};
+const clkPieceLabel = (k) => (CLK_EXTRA[k] ? CLK_EXTRA[k].label : evLabel(k));
+const clkPieceColor = (k) =>
+	CLK_EXTRA[k] ? `var(${CLK_EXTRA[k].color})` : `var(${evColor(k)})`;
+
+// One bar = the pieces of a day as {a, b, color, title, live}; see tlBar().
+function clkBarHtml(c) {
 	return tlBar(
-		pieces.map((s) => ({
+		clkPieces(c).map((s) => ({
 			a: s.a,
 			b: s.b,
-			color: `var(${evColor(s.k)})`,
+			color:
+				s.k === 'under'
+					? 'color-mix(in srgb, var(--neg) 60%, transparent)'
+					: clkPieceColor(s.k),
 			live: s.live,
-			title: `${evLabel(s.k)} ${fmtT(s.a)}–${fmtT(s.b)}`,
+			title:
+				s.k === 'under'
+					? `Under target by ${formatMinutesAsHM(s.b - s.a)}`
+					: `${clkPieceLabel(s.k)} ${fmtT(s.a)}–${fmtT(s.b)}`,
 		})),
 	);
 }
@@ -527,10 +568,7 @@ function renderTimeline() {
 	const rows = p.dates
 		.map((date) => {
 			const c = clkCalc(date);
-			c.segs
-				.filter((s) => !isOffKind(s.k))
-				.concat(c.offSegs)
-				.forEach((s) => (kinds[s.k] = true));
+			clkPieces(c).forEach((s) => (kinds[s.k] = true));
 			if (c.worked > 0) {
 				sum += c.worked;
 				if (!c.live) {
@@ -548,12 +586,12 @@ function renderTimeline() {
 	$('#clkTl').innerHTML =
 		rows +
 		`<div class="tlrow tlaxis"><span class="tllab"></span><div class="tlticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`;
-	const order = ['w', 'l'].concat(OFF_DEFS.map((d) => d.k));
+	const order = ['w', 'over', 'under', 'l'].concat(OFF_DEFS.map((d) => d.k));
 	$('#tlLegend').innerHTML = order
 		.filter((k) => kinds[k])
 		.map(
 			(k) =>
-				`<span class="lg"><i style="background:var(${evColor(k)})"></i>${esc(evLabel(k))}</span>`,
+				`<span class="lg"><i style="background:${clkPieceColor(k)}"></i>${esc(clkPieceLabel(k))}</span>`,
 		)
 		.join('');
 	$('#tlSum').textContent =
@@ -817,6 +855,8 @@ const clockChartCfg = {
 	},
 	// what the bar "is" for the readout: time actually worked
 	shown: (d) => d.vals.worked + d.vals.extra,
+	// hours:minutes worked, printed above every bar
+	barLabel: (d, v) => (v > 0 ? Math.floor(v / 60) + ':' + pad(v % 60) : ''),
 	first: () => {
 		const k = clkIndex().list;
 		const keys = Object.keys(S.clk.days).sort();

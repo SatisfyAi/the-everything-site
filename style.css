@@ -17,14 +17,14 @@
 	--staff: #e6544c;
 	--today: #cebead;
 	--hours: #8b94a5;
-	--doctor: #3bb8ed;
-	--vacation: #8e3bed;
-	--sick: #bfa330;
-	--trip: #3beded;
-	--private: #ed82ed;
-	--training: #396abf;
-	--work: #ea8732;
-	--lunch: #c73c81;
+	--doctor: #5dc6fa;
+	--vacation: #b738f1;
+	--sick: #d8ca3d;
+	--trip: #25fafa;
+	--private: #f999fa;
+	--training: #3952b2;
+	--work: #8b94a5;
+	--lunch: #d97624;
 	--idle: #8c95a5;
 	--done: #6fd08c;
 	--pos: #6fd08c;
@@ -52,14 +52,14 @@
 	--staff: #e6544c;
 	--today: #cebead;
 	--hours: #9aa1ad;
-	--doctor: #10869e;
-	--vacation: #19109e;
-	--sick: #9e9010;
-	--trip: #26bdae;
-	--private: #ac17e3;
-	--training: #2262e3;
-	--work: #d9731a;
-	--lunch: #e366a5;
+	--doctor: #2f79df;
+	--vacation: #9046eb;
+	--sick: #b8ac20;
+	--trip: #09b1b6;
+	--private: #eb52b8;
+	--training: #1a22b8;
+	--work: #9aa1ad;
+	--lunch: #b26414;
 	--idle: #6b7280;
 	--done: #1f8f4a;
 	--pos: #1f8f4a;
@@ -86,14 +86,14 @@
 		--staff: #e6544c;
 		--today: #cebead;
 		--hours: #9aa1ad;
-		--doctor: #10869e;
-		--vacation: #19109e;
-		--sick: #9e9010;
-		--trip: #26bdae;
-		--private: #ac17e3;
-		--training: #2262e3;
-		--work: #d9731a;
-		--lunch: #e366a5;
+		--doctor: #2f79df;
+		--vacation: #9046eb;
+		--sick: #b8ac20;
+		--trip: #09b1b6;
+		--private: #eb52b8;
+		--training: #1a22b8;
+		--work: #9aa1ad;
+		--lunch: #b26414;
 		--idle: #6b7280;
 		--done: #1f8f4a;
 		--pos: #1f8f4a;
@@ -846,6 +846,14 @@ input[type='checkbox'] {
 		ui-monospace,
 		monospace;
 }
+.plot .bl {
+	fill: var(--text);
+	font:
+		500 11px 'Roboto Mono',
+		ui-monospace,
+		monospace;
+	pointer-events: none;
+}
 .plot .goal {
 	stroke: var(--muted);
 	stroke-dasharray: 4 4;
@@ -1236,6 +1244,9 @@ input.cell {
 	.plot .ax,
 	.plot .gl {
 		font-size: 17px;
+	}
+	.plot .bl {
+		font-size: 16px;
 	}
 	.field input,
 	.field select {

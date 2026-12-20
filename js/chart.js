@@ -572,16 +572,26 @@ function chartDraw(id) {
 		top = Math.ceil(max / step) * step;
 	}
 
+	// Optional total above every bar (cfg.barLabel(d, shown) -> text or ''), so the
+	// figures can be read at a glance instead of tapping a bar. Narrow bars get
+	// the text turned upright (vertical); the room above the plot grows to fit.
+	const labels = cfg.barLabel
+		? data.map((d, i) => cfg.barLabel(d, shown[i]) || '')
+		: null;
 	const W = 640,
 		H = 250,
 		L = 52,
 		R = 8,
-		T = 14,
 		B = 28;
+	const n = list.length;
+	const band = (W - L - R) / n;
+	const maxLen = labels
+		? Math.max.apply(null, labels.map((t) => t.length).concat([0]))
+		: 0;
+	const turned = labels ? maxLen * 10 > band : false;
+	const T = 14 + (!labels || !maxLen ? 0 : turned ? maxLen * 10 + 6 : 18);
 	const iw = W - L - R,
 		ih = H - T - B;
-	const n = list.length;
-	const band = iw / n;
 	const bw = Math.max(2, Math.min(band * 0.7, 44));
 	const Y = (v) => T + ih - (v / top) * ih;
 
@@ -610,6 +620,13 @@ function chartDraw(id) {
 			g += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, y0 - y1 - (acc ? 0.6 : 0)).toFixed(1)}" style="fill:${normHex(s.color)}"/>`;
 			acc += v;
 		});
+		if (labels && labels[i]) {
+			const cx = L + i * band + band / 2;
+			const ty = Y(acc) - 5;
+			g += turned
+				? `<text class="bl" transform="translate(${(cx + 5).toFixed(1)} ${ty.toFixed(1)}) rotate(-90)">${esc(labels[i])}</text>`
+				: `<text class="bl" x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${esc(labels[i])}</text>`;
+		}
 		if (list[i].tick) {
 			g += `<text x="${(L + i * band + band / 2).toFixed(1)}" y="${H - 9}" class="ax" text-anchor="middle">${esc(list[i].label)}</text>`;
 		}

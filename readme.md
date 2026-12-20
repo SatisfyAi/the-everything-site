@@ -245,7 +245,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=49`). After changing a file, raise the number in
+  (currently `v=50`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
@@ -266,3 +266,18 @@ zoom. The 6/12/18 h marks are small notches on top, not lines through the
 colour. A piece nobody has ended yet (work, or a lunch you have not ended)
 stops at the current time, grows every minute and has a pulsing marker at its
 end. Used by both the Job clock and the Discord timeline.
+
+## Colours and bar labels (Job clock)
+
+- **Work is grey** everywhere (timeline, charts), matching the month graph.
+  Red and green are reserved: in the timeline, work beyond what the day needs
+  (target less time off) turns **green**, and a finished day that fell short
+  gets the missing time added after its last piece in **red**; the month graph
+  uses the same two colours. No other category is red or green (Lunch orange,
+  Sick yellow, Business trip cyan, Doctor light blue, Training dark blue,
+  Vacation purple, Private pink). Palette checked with CIEDE2000 for both
+  themes.
+- **Totals above the bars**: every bar of the Job clock chart (month, year, all
+  time) has its hours:minutes worked printed above it, turned upright when the
+  bars are narrow. Any chart can do this by giving its config a
+  `barLabel(d, shown)` function (see `clockChartCfg`).
