@@ -853,9 +853,9 @@ const clockChartCfg = {
 	// what the bar "is" for the readout: time actually worked
 	shown: (d) => d.vals.worked + d.vals.extra,
 	// hours:minutes worked, printed above every bar
-	// (time worked; on a day with no work, the time off instead)
+	// the day's whole total: time worked plus time off (not the red "missing" part)
 	barLabel: (d, v) => {
-		if (!(v > 0)) v = OFF_DEFS.reduce((a, o) => a + (d.vals[o.k] || 0), 0);
+		v += OFF_DEFS.reduce((a, o) => a + (d.vals[o.k] || 0), 0);
 		return v > 0 ? Math.floor(v / 60) + ':' + pad(v % 60) : '';
 	},
 	first: () => {

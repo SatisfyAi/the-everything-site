@@ -245,7 +245,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=52`). After changing a file, raise the number in
+  (currently `v=53`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
@@ -279,6 +279,6 @@ end. Used by both the Job clock and the Discord timeline.
   Vacation purple, Private pink). Palette checked with CIEDE2000 for both
   themes.
 - **Totals above the bars**: every bar of the Job clock chart (month, year, all
-  time) has its hours:minutes worked printed above it (on a day with no work, the time off instead, e.g. 8:00 for a vacation day), turned upright when the
+  time) has the day's whole total (time worked plus time off, e.g. 2 h of work then a business trip = 8:00; a vacation day = 8:00) printed above it, turned upright when the
   bars are narrow. Any chart can do this by giving its config a
   `barLabel(d, shown)` function (see `clockChartCfg`).
