@@ -167,12 +167,12 @@ All data lives in the private data repo (`the-everything-site_data`), one file
 per section. The file names and repo are set in `REPO_CONFIG` at the top of
 `js/github.js`.
 
-| File                  | Contents                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                          |
-| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                         |
+| File                  | Contents                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data.json`           | Discord time: `{ categories: [{key, label, color}], sessions: [{id, category, startDate, endDate, minutes, note?}] }`                                                                                                                                                                                                                                                                             |
+| `hydration-data.json` | `{ categories, entries: [{id, category, date, amount}], settings: { goal, amounts } }`                                                                                                                                                                                                                                                                                                            |
 | `clock-data.json`     | `{ settings: { startShift, endShift, dayTarget, awayStart }, days: { "YYYY-MM-DD": { ev: [{ t: "HH:MM", k }], off?: { type, min } } } }`. `k` is `w` (start / back to work), `l` (lunch), `e` (leave) or a time-off type (`trip`, `private`, `training`, `doctor`, `vacation`, `sick`). Older files with `s`/`ls`/`le`/`e` stamps are converted automatically. |
-| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                       |
+| `staff-data.json`     | `{ staff: [{ id, name, joined, left?, discord?, reddit?, discordId? }] }` with ISO dates                                                                                                                                                                                                                                                                                                          |
 
 The files are created automatically the first time something is saved.
 `staff-data.json` can be read by other tools (for example a report
@@ -245,7 +245,7 @@ your repo is named differently).
 ## Notes
 
 - **Cache busting**: scripts and the stylesheet are loaded with `?v=N`
-  (currently `v=53`). After changing a file, raise the number in
+  (currently `v=54`). After changing a file, raise the number in
   `index.html` so phones do not use an old copy.
 - **Fonts**: Outfit (headings, logo, big numbers), Inter (body text) and
   Roboto Mono (labels and numbers), loaded from Google Fonts in `index.html`.
@@ -282,3 +282,19 @@ end. Used by both the Job clock and the Discord timeline.
   time) has the day's whole total (time worked plus time off, e.g. 2 h of work then a business trip = 8:00; a vacation day = 8:00) printed above it, turned upright when the
   bars are narrow. Any chart can do this by giving its config a
   `barLabel(d, shown)` function (see `clockChartCfg`).
+
+## Charts (all three sections)
+
+- The three pages work the same way: a **Day | Week timeline** card on top
+  (24 hour bars, one row per day) and a **Month | Year | All time** chart below
+  it. The chart no longer has Day and Week.
+- **Hydration timeline**: one thin block per drink at the time it was logged,
+  coloured by drink; hover or tap a block for the drink and amount.
+- **Every bar has its own label** on the x axis (all days in Month, all months
+  in Year and All time, month names only). The text shrinks to fit and turns
+  upright if there are very many bars.
+- **Totals above every bar**: Job clock = hours:minutes (worked plus time off),
+  Discord = hours:minutes, Hydration = litres (e.g. `1.55L`). Set with
+  `barLabel` in each chart config.
+- There are no goal / target lines on the charts any more (they collided with
+  the totals). "Goal reached" is still shown in the Hydration stats.
