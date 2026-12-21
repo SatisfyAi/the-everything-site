@@ -385,7 +385,7 @@ function makeBuckets(range, off, firstT) {
 				s: d.getTime(),
 				e: addD(d, 1).getTime(),
 				label: String(i),
-				tick: i === 1 || i % 5 === 0,
+				tick: true,
 				long: loc(d, { weekday: 'short', day: 'numeric', month: 'long' }),
 			});
 		}
@@ -416,16 +416,13 @@ function makeBuckets(range, off, firstT) {
 			last.getMonth() -
 			a.getMonth() +
 			1;
-		const every = total > 24 ? 3 : total > 12 ? 2 : 1;
 		for (let i = 0; i < total; i++) {
 			const d = new Date(a.getFullYear(), a.getMonth() + i, 1);
 			list.push({
 				s: d.getTime(),
 				e: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(),
-				label:
-					loc(d, { month: 'short' }) +
-					(d.getMonth() === 0 ? ' ’' + String(d.getFullYear()).slice(2) : ''),
-				tick: i % every === 0,
+				label: loc(d, { month: 'short' }),
+				tick: true,
 				long: loc(d, { month: 'long', year: 'numeric' }),
 			});
 		}
@@ -581,13 +578,18 @@ function chartDraw(id) {
 	const W = 640,
 		H = 250,
 		L = 52,
-		R = 8,
-		B = 28;
+		R = 8;
 	const n = list.length;
 	const band = (W - L - R) / n;
-	const maxLen = labels
-		? Math.max.apply(null, labels.map((t) => t.length).concat([0]))
-		: 0;
+	// Every bar gets its own label under it. The text shrinks to fit the bar and,
+	// when even that gets too small (many months in All time), is turned upright.
+	const xMax = Math.max.apply(null, list.map((b) => String(b.label).length));
+	const xDef = window.matchMedia('(max-width: 720px)').matches ? 17 : 11;
+	const xFit = band / (xMax * 0.62 + 0.3);
+	const xTurn = xFit < 9;
+	const xFs = xTurn ? Math.min(xDef, 12) : Math.min(xDef, xFit);
+	const B = xTurn ? 14 + Math.ceil(xMax * 0.62 * xFs) : 28;
+	const maxLen = labels ? Math.max.apply(null, labels.map((t) => t.length).concat([0])) : 0;
 	const turned = labels ? maxLen * 10 > band : false;
 	const T = 14 + (!labels || !maxLen ? 0 : turned ? maxLen * 10 + 6 : 18);
 	const iw = W - L - R,
@@ -627,9 +629,10 @@ function chartDraw(id) {
 				? `<text class="bl" transform="translate(${(cx + 5).toFixed(1)} ${ty.toFixed(1)}) rotate(-90)">${esc(labels[i])}</text>`
 				: `<text class="bl" x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${esc(labels[i])}</text>`;
 		}
-		if (list[i].tick) {
-			g += `<text x="${(L + i * band + band / 2).toFixed(1)}" y="${H - 9}" class="ax" text-anchor="middle">${esc(list[i].label)}</text>`;
-		}
+		if (xTurn)
+			g += `<text class="ax" style="font-size:${xFs}px" text-anchor="end" transform="translate(${(L + i * band + band / 2 + xFs * 0.32).toFixed(1)} ${(T + ih + 7).toFixed(1)}) rotate(-90)">${esc(list[i].label)}</text>`;
+		else
+			g += `<text x="${(L + i * band + band / 2).toFixed(1)}" y="${H - 9}" class="ax" style="font-size:${xFs.toFixed(1)}px" text-anchor="middle">${esc(list[i].label)}</text>`;
 		g += `<rect class="hit" data-i="${i}" x="${(L + i * band).toFixed(1)}" y="${T}" width="${band.toFixed(1)}" height="${ih}"/>`;
 	});
 	if (goal > 0 && goal <= top) {
