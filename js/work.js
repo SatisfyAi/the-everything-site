@@ -373,8 +373,8 @@ function renderWorkTimeline() {
 }
 
 const workChartCfg = {
-	range: 'week',
-	ranges: ['day', 'week', 'month', 'year', 'all'],
+	range: 'month',
+	ranges: ['month', 'year', 'all'],
 	series: workSeries,
 	data: (bs) => {
 		const out = bs.map(() => ({ vals: {} }));
@@ -401,6 +401,11 @@ const workChartCfg = {
 	axis: (v) => formatMinutesAsHM(v),
 	fmt: formatMinutesAsHM,
 	goal: () => 0,
+	// the day's (or month's) total above every bar, as h:mm
+	barLabel: (d, v) => {
+		const m = Math.round(v);
+		return m > 0 ? Math.floor(m / 60) + ':' + pad(m % 60) : '';
+	},
 	aria: 'Time on Discord work',
 	donut: { inner: 0.593, prefix: 'TT' },
 	stats: (i) => {
