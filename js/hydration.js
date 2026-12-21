@@ -224,11 +224,85 @@ function hydGlassLayers() {
 	return svg;
 }
 
+/* ---------- timeline (day / week) ---------- */
+// Same look as the Job clock and Discord timelines: one row per day on a 24 hour
+// bar, one block per drink at the time it was logged (coloured by drink).
+let htlMode = 'week'; // week | day
+let htlOff = 0; // periods back from now
+
+function htlPeriod() {
+	const T = sod(new Date());
+	if (htlMode === 'day') {
+		const d = addD(T, htlOff);
+		return {
+			dates: [d],
+			title:
+				htlOff === 0
+					? 'Today'
+					: loc(d, { weekday: 'long', day: 'numeric', month: 'long' }),
+		};
+	}
+	const m = mondayOf(addD(T, 7 * htlOff));
+	return {
+		dates: [0, 1, 2, 3, 4, 5, 6].map((i) => addD(m, i)),
+		title: (htlOff === 0 ? 'This week · ' : '') + weekTitle(m),
+	};
+}
+
+function renderHydTimeline() {
+	const card = $('#hydTlCard');
+	if (!card) return;
+	$$('[data-htlmode]', card).forEach((b) =>
+		b.classList.toggle('on', b.dataset.htlmode === htlMode),
+	);
+	const p = htlPeriod();
+	$('#htlTitle').textContent = p.title;
+	$('[data-htlnav="1"]', card).disabled = htlOff >= 0;
+	const kinds = {};
+	let sum = 0;
+	const todayKey = ymd(new Date());
+	const DRINK_MIN = 8; // every drink is drawn this wide (minutes)
+	const rows = p.dates
+		.map((d) => {
+			const from = d.getTime();
+			const to = addD(d, 1).getTime();
+			const pieces = [];
+			S.hyd.entries.forEach((e) => {
+				const t = entryTime(e);
+				if (!(t >= from && t < to)) return;
+				const amt = Number(e.amount) || 0;
+				const c = hydCat(e.category);
+				const a = Math.min(1440 - DRINK_MIN, (t - from) / 60000);
+				const when = new Date(t);
+				kinds[e.category] = true;
+				sum += amt;
+				pieces.push({
+					a,
+					b: a + DRINK_MIN,
+					color: normHex(c.color),
+					title: `${c.label} ${formatMl(amt)} · ${pad(when.getHours())}:${pad(when.getMinutes())}`,
+				});
+			});
+			const lab = loc(d, { weekday: 'short', day: 'numeric' });
+			return `<div class="tlrow${ymd(d) === todayKey ? ' today' : ''}${htlMode === 'day' ? ' big' : ''}"><span class="tllab">${lab}</span>${tlBar(pieces)}</div>`;
+		})
+		.join('');
+	$('#hydTl').innerHTML =
+		rows +
+		`<div class="tlrow tlaxis"><span class="tllab"></span><div class="tlticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`;
+	$('#htlLegend').innerHTML = hydCats()
+		.filter((c) => kinds[c.key])
+		.map((c) => `<span class="lg"><i style="background:${normHex(c.color)}"></i>${esc(c.label)}</span>`)
+		.join('');
+	$('#htlSum').textContent = `${htlMode === 'day' ? 'Day' : 'Week'} total ${formatMl(sum)}`;
+}
+
 function renderWater() {
 	const { total } = hydTotals(todayHydEntries());
 	const goal = hydGoal();
 	const svg = hydGlassLayers();
 	$('#glassFill').innerHTML = svg;
+	renderHydTimeline();
 	$('#gTotal').textContent = formatMl(total);
 	$('#gOf').textContent =
 		`${Math.round((total / goal) * 100)}% of ${formatMl(goal)}`;
@@ -298,8 +372,8 @@ function hydSeries() {
 }
 
 const hydChartCfg = {
-	range: 'week',
-	ranges: ['day', 'week', 'month', 'year', 'all'],
+	range: 'month',
+	ranges: ['month', 'year', 'all'],
 	series: hydSeries,
 	data: (bs) =>
 		bs.map((b) => {
@@ -339,8 +413,10 @@ const hydChartCfg = {
 	emptyStep: 500,
 	axis: (v) => (v >= 1000 ? `${v / 1000}L` : String(v)),
 	fmt: formatMl,
-	goal: hydGoal,
-	goalLabel: 'Goal',
+	// no goal line: the totals above the bars would collide with it
+	goal: () => 0,
+	// the day's (or month's) total above every bar, in litres
+	barLabel: (d, v) => (v > 0 ? Number((v / 1000).toFixed(2)) + 'L' : ''),
 	aria: 'Drinks logged',
 	donut: {
 		inner: 0.593,
@@ -364,6 +440,16 @@ const hydChartCfg = {
 /* ---------- wiring ---------- */
 function hydInit() {
 	chartInit('water', hydChartCfg);
+	$('#hydTlCard').addEventListener('click', (e) => {
+		const t = e.target.closest('button');
+		if (!t) return;
+		if (t.dataset.htlmode) {
+			htlMode = t.dataset.htlmode;
+			htlOff = 0;
+		} else if (t.dataset.htlnav) htlOff = Math.min(0, htlOff + Number(t.dataset.htlnav));
+		else return;
+		renderHydTimeline();
+	});
 	hydNowIntoForm();
 	renderPresets();
 
