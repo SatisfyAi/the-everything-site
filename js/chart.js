@@ -483,8 +483,36 @@ function chartDraw(id) {
 	const st = c.st;
 
 	const bk = makeBuckets(st.range, st.off, cfg.first());
-	const list = bk.list;
-	const data = cfg.data(list);
+	let list = bk.list;
+	let data = cfg.data(list);
+	// All time: every entry is added up by calendar month and the year is ignored,
+	// so the bars are Jan ... Dec, the same as the Year view. `statList` keeps the
+	// real month-by-month buckets for the stats (totals, averages, balance).
+	const statList = list;
+	if (st.range === 'all') {
+		const fine = data;
+		const T = new Date();
+		list = [];
+		data = [];
+		for (let m = 0; m < 12; m++) {
+			const d = new Date(T.getFullYear(), m, 1);
+			list.push({
+				s: d.getTime(),
+				e: new Date(T.getFullYear(), m + 1, 1).getTime(),
+				label: loc(d, { month: 'short' }),
+				tick: true,
+				long: loc(d, { month: 'long' }) + ' · all years',
+			});
+			const vals = {};
+			statList.forEach((b, i) => {
+				if (new Date(b.s).getMonth() !== m) return;
+				Object.keys(fine[i].vals).forEach(
+					(k) => (vals[k] = (vals[k] || 0) + (fine[i].vals[k] || 0)),
+				);
+			});
+			data.push({ vals });
+		}
+	}
 	const series = cfg.series();
 	const totals = data.map((d) =>
 		series.reduce((a, s) => a + (d.vals[s.k] || 0), 0),
@@ -498,8 +526,8 @@ function chartDraw(id) {
 	const todayEnd = addD(sod(new Date()), 1).getTime();
 	let days = 1;
 	if (st.range !== 'day') {
-		let rs = list[0].s;
-		const re = list[list.length - 1].e;
+		let rs = statList[0].s;
+		const re = statList[statList.length - 1].e;
 		if (st.range === 'all') {
 			const f = cfg.first();
 			if (f) rs = sod(new Date(f)).getTime();
@@ -508,7 +536,7 @@ function chartDraw(id) {
 	}
 
 	$('.stats', host).innerHTML = cfg
-		.stats({ sum, totals, list, days, range: st.range })
+		.stats({ sum, totals, list: statList, days, range: st.range })
 		.map(
 			(r) =>
 				`<div class="stat"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`,
@@ -583,13 +611,18 @@ function chartDraw(id) {
 	const band = (W - L - R) / n;
 	// Every bar gets its own label under it. The text shrinks to fit the bar and,
 	// when even that gets too small (many months in All time), is turned upright.
-	const xMax = Math.max.apply(null, list.map((b) => String(b.label).length));
+	const xMax = Math.max.apply(
+		null,
+		list.map((b) => String(b.label).length),
+	);
 	const xDef = window.matchMedia('(max-width: 720px)').matches ? 17 : 11;
 	const xFit = band / (xMax * 0.62 + 0.3);
 	const xTurn = xFit < 9;
 	const xFs = xTurn ? Math.min(xDef, 12) : Math.min(xDef, xFit);
 	const B = xTurn ? 14 + Math.ceil(xMax * 0.62 * xFs) : 28;
-	const maxLen = labels ? Math.max.apply(null, labels.map((t) => t.length).concat([0])) : 0;
+	const maxLen = labels
+		? Math.max.apply(null, labels.map((t) => t.length).concat([0]))
+		: 0;
 	const turned = labels ? maxLen * 10 > band : false;
 	const T = 14 + (!labels || !maxLen ? 0 : turned ? maxLen * 10 + 6 : 18);
 	const iw = W - L - R,
